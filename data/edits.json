@@ -25,7 +25,9 @@
     "photos": [
      {
       "src": "uploads/my0ly7bmg5z0.jpg",
-      "caption": ""
+      "caption": "",
+      "size": 100,
+      "fmt": "16:9"
      }
     ],
     "videos": [],
@@ -33,7 +35,14 @@
     "links": [],
     "text": "",
     "date": "",
-    "added": 1798058265277
+    "added": 1798058265277,
+    "st": {
+     "title": {
+      "s": "24",
+      "b": "400",
+      "c": "#653448"
+     }
+    }
    }
   ]
  },
