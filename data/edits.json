@@ -138,7 +138,10 @@
     "videos": [],
     "files": [],
     "links": [],
-    "date": ""
+    "date": "",
+    "box": {
+     "line": "#656a32"
+    }
    }
   ],
   "touched": true,
