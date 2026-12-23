@@ -339,5 +339,29 @@
     "hint": "Графік буде додано"
    }
   ]
+ },
+ "contacts--social": {
+  "title": "Соціальні мережі та зовнішні посилання",
+  "photos": [],
+  "items": [
+   {
+    "id": "xmy0qg4vabjes",
+    "slot": 1,
+    "title": "Сайт навчального закладу",
+    "photos": [],
+    "videos": [],
+    "files": [],
+    "links": [
+     {
+      "url": "https://kgt@kgt.dp.ua",
+      "label": ""
+     }
+    ],
+    "date": "",
+    "rt": {},
+    "text": "",
+    "added": 1798066760636
+   }
+  ]
  }
 }
