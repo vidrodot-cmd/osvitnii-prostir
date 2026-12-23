@@ -6,7 +6,7 @@
   const OPEN = S.mode === 'multi', MB = OPEN ? 25 : 32; // відкритий сайт на GitHub чи сторінка в Claude
   const clone = x => JSON.parse(JSON.stringify(x));
   const uid = () => 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-  const FIELDS = ['title', 'sub', 'text', 'quote', 'after', 'photos', 'items', 'hiddenSlots', 'touched', 'st', 'box', 'side'];
+  const FIELDS = ['title', 'sub', 'text', 'quote', 'after', 'photos', 'items', 'hiddenSlots', 'touched', 'st', 'box', 'side', 'rt'];
   const doc = key => db.doc('sections/' + key.replace('/', '--'));
   const apply = docs => {
     const site = clone(SITE);
@@ -41,7 +41,7 @@
     $('#ownerbar').hidden = false;
     if (OPEN) { $('#signout').onclick = GitStore.signOut; if (sessionStorage.edit) setEdit(true); }
   };
-  const setEdit = on => { S.edit = on; if (OPEN) on ? sessionStorage.edit = '1' : delete sessionStorage.edit; document.body.classList.toggle('editing', on); $('#edittoggle').innerHTML = on ? 'Завершити редагування' : R.icon('pencil') + 'Редагувати сайт'; $('#ownerhint').textContent = on ? 'Редактор 4. Натисніть «Змінити», «Додати» або порожнє місце' : OPEN ? 'Ви увійшли як власниця' : 'Ви бачите це, бо сайт ваш'; draw(); };
+  const setEdit = on => { S.edit = on; if (OPEN) on ? sessionStorage.edit = '1' : delete sessionStorage.edit; document.body.classList.toggle('editing', on); $('#edittoggle').innerHTML = on ? 'Завершити редагування' : R.icon('pencil') + 'Редагувати сайт'; $('#ownerhint').textContent = on ? 'Редактор 6. Натисніть «Змінити», «Додати» або порожнє місце' : OPEN ? 'Ви увійшли як власниця' : 'Ви бачите це, бо сайт ваш'; draw(); };
   $('#edittoggle').onclick = () => setEdit(!S.edit);
 
   /* Форма */
@@ -59,30 +59,163 @@
   const colorRow = (f, label) => `<div class="look crow" data-box="${f}"><button type="button" class="pick" data-pal aria-expanded="false"><span class="dot"></span>${label}<small></small></button><div class="swatches" hidden>${Object.entries(BOXC).map(([c, n]) => `<button type="button" data-color="${c}" aria-label="${n}" title="${n}" style="background:${c}"></button>`).join('')}<label class="own">Свій колір<input type="color" data-own value="${R.col(D.v, f) || '#f5f0e8'}"></label><button type="button" class="textbtn" data-reset>Як було</button></div></div>`;
   const setBox = (f, c) => { const b = D.v.box ||= {}; if (c) b[f] = c; else delete b[f]; preview(); };
   const choose = (k, label, opts) => `<label class="pos">${label}<select data-v="${k}">${opts.map(([v, l]) => `<option value="${v}"${(D.v[k] || '') === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>`;
+  /* Поле, у якому можна оформити окремі слова. Стан кожного символу: st[i] — об’єкт стилю, al[n] — вирівнювання рядка */
+  const RICH = ['title', 'sub', 'text', 'quote', 'after'], LONG = ['text', 'after'], sels = {}, carets = {}, hist = {};
+  const ed = k => RICH.includes(k) ? dlg.querySelector(`[data-rich="${k}"]`) : null;
+  const fromMarks = t => { let cs = t.split('').map(ch => ({ ch, o: {} }));
+    for (const [re, p, v] of [[/\*\*(.+?)\*\*/gs, 'b', '700'], [/__(.+?)__/gs, 'i', '1']]) for (const m of [...cs.map(x => x.ch).join('').matchAll(re)].reverse()) { const a = m.index, z = a + m[0].length; for (let i = a + 2; i < z - 2; i++) cs[i].o[p] = v; cs.splice(z - 2, 2); cs.splice(a, 2); }
+    return { text: cs.map(x => x.ch).join(''), st: cs.map(x => x.o), al: [] }; };
+  const load = k => { const t = String(D.v[k] || ''), d = D.v.rt?.[k]; if (!d) return fromMarks(t); const st = t.split('').map(() => ({})); for (const [a, z, o] of d.r || []) for (let i = a; i < z && i < st.length; i++) st[i] = { ...o }; return { text: t, st, al: [...(d.a || [])] }; };
+  const pack = (st, text) => { const r = []; st.forEach((o, i) => { if (text[i] === '\n' || !Object.keys(o).length) return; const l = r[r.length - 1]; l && l[1] === i && JSON.stringify(l[2]) === JSON.stringify(o) ? l[1]++ : r.push([i, i + 1, o]); }); return r; };
+  const paintRich = (el, m) => { let at = 0; const r = pack(m.st, m.text);
+    el.innerHTML = m.text.split('\n').map((l, n) => { let h = '', i = at; const z = at + l.length; for (const [a, b, o] of r) { if (a < at || b > z) continue; h += R.esc(m.text.slice(i, a)) + `<span data-s="${R.esc(JSON.stringify(o))}" style="${R.esc(R.css(o))}">${R.esc(m.text.slice(a, b))}</span>`; i = b; } h += R.esc(m.text.slice(i, z)); at = z + 1; const a = m.al[n] || ''; return `<div${a ? ` data-a="${a}" style="text-align:${a}"` : ''}>${h || '<br>'}</div>`; }).join(''); };
+  // Читає поле: текст, стиль кожного символу й місце кожного вузла
+  const readRich = el => {
+    let text = ''; const st = [], al = [], from = new Map(), to = new Map(), block = n => n.nodeType === 1 && /^(DIV|P|LI|UL|OL)$/.test(n.tagName);
+    const put = (t, o, a) => { for (const ch of t.split('')) { text += ch; st.push(ch === '\n' ? {} : { ...o }); if (ch === '\n') al.push(a); } };
+    const walk = (n, o, a) => { from.set(n, text.length);
+      if (n.nodeType === 3) put(n.data.replace(/\u00a0/g, ' ').replace(/\r/g, ''), o, a);
+      else if (n.tagName === 'BR') { if (n.nextSibling) put('\n', {}, a); }
+      else { if (n.dataset?.s) try { o = JSON.parse(n.dataset.s); } catch { /* чужий вузол */ } [...n.childNodes].forEach((c, i) => { if (block(c) && i) put('\n', {}, c.dataset.a || a); walk(c, o, a); }); }
+      to.set(n, text.length); };
+    let prev = null; from.set(el, 0);
+    for (const c of el.childNodes) { const b = block(c), a = b ? c.dataset.a || '' : ''; if (!prev) al.push(a); else if (b || prev === 'b') put('\n', {}, a); walk(c, {}, a); prev = b ? 'b' : 'i'; }
+    to.set(el, text.length); return { text, st, al, from, to };
+  };
+  const offset = (m, n, i) => n.nodeType === 3 ? m.from.get(n) + i : i < n.childNodes.length ? m.from.get(n.childNodes[i]) : m.to.get(n);
+  const rangeOf = (el, a, z) => { const m = readRich(el), at = (p, end) => { const w = document.createTreeWalker(el, 4); let n, last; while (n = w.nextNode()) { const x = m.from.get(n), y = m.to.get(n); if (end ? p > x && p <= y : p >= x && p < y) return [n, p - x]; last = n; } return last ? [last, last.length] : [el, 0]; }, r = document.createRange(); r.setStart(...at(a)); r.setEnd(...at(z, 1)); return r; };
+  const glow = () => { if (!window.Highlight || !CSS.highlights) return; const list = Object.entries(sels).map(([k, [a, z]]) => ed(k) && ed(k) !== document.activeElement && rangeOf(ed(k), a, z)).filter(Boolean); list.length ? CSS.highlights.set('edsel', new Highlight(...list)) : CSS.highlights.delete('edsel'); };
+  // Поточне виділення або місце курсора в полі
+  const live = () => { const el = document.activeElement?.closest?.('[data-rich]'), s = getSelection(); if (!el || !D || !s.rangeCount || !el.contains(s.anchorNode) || !el.contains(s.focusNode)) return false;
+    const m = readRich(el), q = [offset(m, s.anchorNode, s.anchorOffset), offset(m, s.focusNode, s.focusOffset)].sort((x, y) => x - y), k = el.dataset.rich;
+    for (const x in sels) if (x !== k) delete sels[x];
+    if (q[0] < q[1]) sels[k] = q; else delete sels[k]; carets[k] = q[1]; return true; };
+  document.addEventListener('selectionchange', () => { if (live()) { looks(); glow(); } });
+  // Змінює лише виділене; повертає false, якщо нічого не виділено
+  const onSel = (k, fn) => { live(); const el = ed(k), q = sels[k]; if (!el || !q) return false; const m = readRich(el), y = el.scrollTop, focus = document.activeElement === el; keep(k); fn(m, ...q); paintRich(el, m); el.scrollTop = y;
+    if (focus) { const s = getSelection(), r = rangeOf(el, ...q); s.removeAllRanges(); s.addRange(r); } sels[k] = q; preview(); glow(); return true; };
+  /* Абзаци, списки, вставлення: робота з рядками { t, st, a } */
+  const toLines = m => { let at = 0; return m.text.split('\n').map((t, n) => { const l = { t, st: m.st.slice(at, at + t.length), a: m.al[n] || '' }; at += t.length + 1; return l; }); };
+  const fromLines = ls => ({ text: ls.map(l => l.t).join('\n'), st: ls.flatMap((l, n) => n ? [{}, ...l.st] : l.st), al: ls.map(l => l.a) });
+  const sub = (l, a, z = l.t.length) => ({ t: l.t.slice(a, z), st: l.st.slice(a, z), a: l.a });
+  const trimL = l => { const a = l.t.length - l.t.trimStart().length; return sub(l, a, Math.max(a, l.t.trimEnd().length)); };
+  const MARK = /^\s*(?:[-•]|(\d{1,2})[.)])\s+/;
+  const unmark = l => { const m = l.t.match(MARK); return m ? sub(l, m[0].length) : l; };
+  const mark = (l, p) => ({ t: p + l.t, st: [...p].map(() => ({})).concat(l.st), a: l.a });
+  const locate = (ls, p) => { let n = 0; while (n < ls.length - 1 && p > ls[n].t.length) p -= ls[n++].t.length + 1; return [n, Math.min(p, ls[n].t.length)]; };
+  const startOf = (ls, n) => ls.slice(0, n).reduce((s, l) => s + l.t.length + 1, 0);
+  // Історія поля для кнопки «Скасувати»
+  const keep = k => { const m = readRich(ed(k)), h = hist[k] ||= [], x = JSON.stringify([m.text, m.st, m.al]); if (h[h.length - 1] !== x) h.push(x); if (h.length > 60) h.shift(); };
+  const place = (el, p) => { const m = readRich(el), ls = toLines(m), [n, i] = locate(ls, p), r = document.createRange(); if (i) { const q = rangeOf(el, p - 1, p); r.setStart(q.endContainer, q.endOffset); } else { const d = el.children[n]; const w = document.createTreeWalker(d, 4).nextNode(); r.setStart(w || d, 0); } const s = getSelection(); s.removeAllRanges(); s.addRange(r); d_scroll(el, r); };
+  const d_scroll = (el, r) => { const b = r.getBoundingClientRect(), q = b.height ? b : (r.startContainer.nodeType === 1 ? r.startContainer : r.startContainer.parentElement).getBoundingClientRect(), e = el.getBoundingClientRect(); if (q.bottom > e.bottom - 8) el.scrollTop += q.bottom - e.bottom + 16; else if (q.top < e.top + 8) el.scrollTop -= e.top - q.top + 16; };
+  // Записує нові рядки в поле; caret — місце курсора або [від, до] для виділення
+  const commit = (k, ls, caret) => { const el = ed(k), y = el.scrollTop, focus = document.activeElement === el; paintRich(el, fromLines(ls)); el.scrollTop = y; delete sels[k];
+    if (Array.isArray(caret)) { if (caret[0] < caret[1]) { sels[k] = caret; if (focus) { const s = getSelection(), r = rangeOf(el, ...caret); s.removeAllRanges(); s.addRange(r); } } } else if (focus) { carets[k] = caret; place(el, caret); }
+    preview(); glow(); };
+  const undo = k => { const h = hist[k] || [], m = readRich(ed(k)), now = JSON.stringify([m.text, m.st, m.al]); let x = h.pop(); while (x === now) x = h.pop(); if (!x) return; const [text, st, al] = JSON.parse(x), p = Math.min(carets[k] ?? text.length, text.length); commit(k, toLines({ text, st, al }), p); };
+  // Рядки, на які діє кнопка. Виділена частина рядка стає окремим рядком
+  const picked = (k, ls) => { const q = sels[k]; if (!q) { if (carets[k] === undefined) return [0, ls.length - 1]; const n = locate(ls, carets[k])[0]; return [n, n]; }
+    let [n1, i] = locate(ls, q[0]), [n2, j] = locate(ls, q[1]); if (j === 0 && n2 > n1) { n2--; j = ls[n2].t.length; }
+    if (ls[n2].t.slice(j).trim()) ls.splice(n2, 1, sub(ls[n2], 0, j), trimL(sub(ls[n2], j)));
+    if (ls[n1].t.slice(0, i).trim() && ls[n1].t.slice(0, i).replace(MARK, '').trim()) { ls.splice(n1, 1, sub(ls[n1], 0, i), sub(ls[n1], i)); n1++; n2++; }
+    for (let n = n1; n <= n2; n++) ls[n] = trimL(ls[n]);
+    return [n1, n2]; };
+  const blank = a => ({ t: '', st: [], a });
+  const paragraph = k => { live(); keep(k); const ls = toLines(readRich(ed(k)));
+    if (!sels[k] && carets[k] !== undefined) return enter(k, true);
+    const [a, z] = picked(k, ls), mid = ls.slice(a, z + 1).filter(l => l.t.trim()).flatMap((l, n) => n ? [blank(l.a), l] : [l]);
+    const pre = a > 0 && ls[a - 1].t.trim() ? [blank('')] : [], post = z < ls.length - 1 && ls[z + 1].t.trim() ? [blank('')] : [];
+    ls.splice(a, z - a + 1, ...pre, ...mid, ...post); const s = startOf(ls, a + pre.length); commit(k, ls, [s, startOf(ls, a + pre.length + mid.length) - 1]); };
+  const renumber = (ls, n) => { while (n > 0 && /^\s*\d{1,2}[.)]\s/.test(ls[n - 1].t)) n--; let i = +(ls[n]?.t.match(/^\s*(\d+)/) || [0, 1])[1]; for (; n < ls.length && /^\s*\d{1,2}[.)]\s/.test(ls[n].t); n++) ls[n] = mark(unmark(ls[n]), `${i++}. `); };
+  const makeList = (k, type) => { live(); keep(k); const ls = toLines(readRich(ed(k))), had = !!sels[k]; const [a, z] = picked(k, ls); let mid = ls.slice(a, z + 1).filter(l => l.t.trim());
+    if (!mid.length) mid = [blank('')];
+    // Суцільний виділений текст ділиться на пункти за реченнями
+    if (had && mid.length === 1 && !MARK.test(mid[0].t)) { const l = mid[0], cut = [0]; for (const m of l.t.matchAll(/[.!?…;][»")]?\s+(?=[«"(]?[\p{L}\d])/gu)) if (m[0][0] === ';' || /^[«"(]?[\p{Lu}\d]/u.test(l.t.slice(m.index + m[0].length)) && !/(^|[\s.(])\p{L}{1,2}$/u.test(l.t.slice(0, m.index))) cut.push(m.index + m[0].length); mid = cut.map((c, n) => trimL(sub(l, c, cut[n + 1]))); }
+    const is = l => { const m = l.t.match(MARK); return m && (type === 'ol') === !!m[1]; }, off = mid.every(is);
+    mid = mid.map((l, n) => off ? unmark(l) : mark(unmark(l), type === 'ol' ? `${n + 1}. ` : '- '));
+    ls.splice(a, z - a + 1, ...mid); const s = startOf(ls, a), e = startOf(ls, a + mid.length) - 1; commit(k, ls, had ? [s, e] : e); };
+  // Enter: новий абзац або наступний пункт списку; Shift+Enter: новий рядок без відступу
+  const enter = (k, par) => { live(); const ls = toLines(readRich(ed(k))); let [a, z] = sels[k] || [carets[k] ?? 0, carets[k] ?? 0]; const [n1, i] = locate(ls, a), [n2, j] = locate(ls, z), L = sub(ls[n1], 0, i), Rr = sub(ls[n2], j), m = ls[n1].t.match(MARK);
+    if (m && par && i >= m[0].length) { if (!ls[n1].t.slice(m[0].length).trim()) { ls.splice(n1, n2 - n1 + 1, blank(ls[n1].a)); return commit(k, ls, startOf(ls, n1)); }
+      ls.splice(n1, n2 - n1 + 1, L, mark(trimL(Rr), m[1] ? `${+m[1] + 1}. ` : '- ')); if (m[1]) renumber(ls, n1); return commit(k, ls, startOf(ls, n1 + 1) + ls[n1 + 1].t.match(MARK)[0].length); }
+    const gap = par && L.t.trim() ? [blank(L.a)] : []; const next = Rr.t && /^\s/.test(Rr.t) ? sub(Rr, Rr.t.length - Rr.t.trimStart().length) : Rr;
+    if (gap.length && !next.t && ls[n2 + 1] && !ls[n2 + 1].t.trim() && ls[n2 + 2]) gap.length = 0;
+    ls.splice(n1, n2 - n1 + 1, L, ...gap, next); commit(k, ls, startOf(ls, n1 + 1 + gap.length)); };
+  // Скопійований текст: абзаци, списки, вирівнювання, жирність, курсив, розмір, шрифт і колір
+  const pen = document.createElement('canvas').getContext('2d');
+  const hex = c => { if (!c) return ''; pen.fillStyle = '#010203'; pen.fillStyle = c; return /^#[0-9a-f]{6}$/.test(pen.fillStyle) && pen.fillStyle !== '#010203' ? pen.fillStyle : ''; };
+  const SIZES = [12, 14, 16, 18, 20, 22, 24, 28, 32, 36, 40, 48, 56];
+  const fromHtml = (html, k) => {
+    const doc = new DOMParser().parseFromString(html, 'text/html'), bg = ground(k), ls = []; let cur = null, gap = 0;
+    const BLOCK = /^(P|DIV|H[1-6]|LI|UL|OL|BLOCKQUOTE|PRE|TR|TABLE|TBODY|THEAD|SECTION|ARTICLE|HEADER|FOOTER|MAIN|DL|DT|DD|FIGURE|FIGCAPTION|HR|BODY)$/, SKIP = /^(STYLE|SCRIPT|HEAD|META|TITLE|LINK|IMG|SVG|BUTTON|NOSCRIPT|TEMPLATE|INPUT|SELECT|TEXTAREA|IFRAME|VIDEO|AUDIO)$/i;
+    const end = () => { if (cur) { ls.push(cur); cur = null; } };
+    const open_ = a => { if (!cur) { if (gap && ls.length && ls[ls.length - 1].t) ls.push(blank('')); gap = 0; cur = blank(a); } };
+    const put = (t, o, a) => { open_(a); if (!cur.t || /\s$/.test(cur.t)) t = t.replace(/^ +/, ''); for (const ch of t.split('')) { cur.t += ch; cur.st.push({ ...o }); } };
+    const styled = (n, o) => { o = { ...o }; const s = n.style || {}, tag = n.tagName;
+      if (/^(B|STRONG|TH|H[1-6])$/.test(tag)) o.b = '700'; if (/^(I|EM|CITE)$/.test(tag)) o.i = '1'; if (/^H[1-3]$/.test(tag)) o.s = { H1: '28', H2: '24', H3: '20' }[tag];
+      if (s.fontWeight) { if (s.fontWeight === 'bold' || s.fontWeight === 'bolder' || +s.fontWeight >= 600) o.b = '700'; else delete o.b; }
+      if (s.fontStyle) { if (/italic|oblique/.test(s.fontStyle)) o.i = '1'; else delete o.i; }
+      const c = s.color || n.getAttribute('color'); if (c) { const h = hex(c); delete o.c; if (h) { const v = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), grey = Math.max(...v) - Math.min(...v) < 24; if (!grey && contrast(h, bg) >= 3) o.c = h; } }
+      const z = (s.fontSize || '').match(/^([\d.]+)(px|pt)$/); if (z) { const px = z[1] * (z[2] === 'pt' ? 4 / 3 : 1); delete o.s; if (px < 15 || px >= 17) o.s = String(SIZES.reduce((x, y) => Math.abs(y - px) < Math.abs(x - px) ? y : x)); }
+      const f = (s.fontFamily || n.getAttribute('face') || '').split(',')[0].replace(/["']/g, '').trim().toLowerCase(); if (f) { delete o.f; const hit = Object.entries(R.FONTS).find(([, x]) => x[0].toLowerCase().replace(/ \(.*/, '') === f); if (hit) o.f = hit[0]; }
+      return o; };
+    const walk = (n, o, a, list, pre) => {
+      if (n.nodeType === 3) { const t = n.data.replace(/\u00a0/g, ' ').replace(/[\u200b\ufeff]/g, ''); if (pre) return t.split('\n').forEach((x, i) => { if (i) { open_(a); end(); } if (x) put(x, o, a); }); const c = t.replace(/\s+/g, ' '); if (c.trim() || (cur && cur.t)) put(c, o, a); return; }
+      if (n.nodeType !== 1 || SKIP.test(n.tagName) || n.hidden || n.style?.display === 'none') return;
+      const raw = n.getAttribute('style') || '', tag = n.tagName;
+      if (/mso-list:\s*ignore/i.test(raw)) { const d = n.textContent.match(/(\d{1,2})[.)]/); open_(a); cur = mark(cur, d ? `${d[1]}. ` : '- '); return; }
+      if (tag === 'BR') { if (/Apple-interchange/.test(n.className)) return; open_(a); return end(); }
+      o = styled(n, o); const al = n.style?.textAlign || n.getAttribute('align') || ''; if (/^(center|right|justify)$/.test(al)) a = al; else if (/^(left|start)$/.test(al)) a = '';
+      pre = pre || tag === 'PRE' || /^pre/.test(n.style?.whiteSpace || '');
+      if (!BLOCK.test(tag)) { for (const c of n.childNodes) walk(c, o, a, list, pre); if (/^T[DH]$/.test(tag) && n.nextElementSibling) put(' ', {}, a); return; }
+      end();
+      const zero = v => v !== '' && parseFloat(v) === 0, spaced = /^H[1-6]$/.test(tag) || (tag === 'P' && !(zero(n.style.marginTop) && zero(n.style.marginBottom)) && !n.closest('li') && !/MsoListParagraph/.test(n.className)) || (/^(UL|OL|BLOCKQUOTE|TABLE|PRE)$/.test(tag) && !n.closest('li'));
+      if (spaced) gap = 1;
+      if (tag === 'UL' || tag === 'OL') list = { ol: tag === 'OL', n: +n.getAttribute('start') || 1 };
+      if (tag === 'LI') { open_(a); cur = mark(cur, list?.ol ? `${list.n++}. ` : '- '); const w = [...n.childNodes].filter(c => c.nodeType !== 3 || c.data.trim()); const first = w[0]; if (first && /^(P|DIV)$/.test(first.tagName)) { o = styled(first, o); for (const c of first.childNodes) walk(c, o, a, list, pre); for (const c of w.slice(1)) walk(c, o, a, list, pre); } else for (const c of n.childNodes) walk(c, o, a, list, pre); return end(); }
+      for (const c of n.childNodes) walk(c, o, a, list, pre);
+      if (tag === 'P' && !cur && !n.textContent.trim() && !n.querySelector('br')) ls.push(blank(''));
+      end(); if (spaced) gap = 1;
+    };
+    walk(doc.body, {}, '', null, false); end();
+    const out = ls.map(l => { const e = l.t.trimEnd().length; return sub(l, 0, MARK.test(l.t + 'x') ? Math.max(e, l.t.match(/^\S+\s/)?.[0].length || 0) : e); }).filter((l, n, x) => l.t || (n && x[n - 1].t));
+    while (out.length && !out[0].t) out.shift(); while (out.length && !out[out.length - 1].t) out.pop();
+    return out;
+  };
+  const insertLines = (k, add) => { keep(k); const el = ed(k), m = readRich(el), s = getSelection(); let a = m.text.length, z = a; if (s.rangeCount && el.contains(s.anchorNode) && el.contains(s.focusNode)) [a, z] = [offset(m, s.anchorNode, s.anchorOffset), offset(m, s.focusNode, s.focusOffset)].sort((x, y) => x - y);
+    const ls = toLines(m), [n1, i] = locate(ls, a), [n2, j] = locate(ls, z), L = sub(ls[n1], 0, i), Rr = sub(ls[n2], j), join = (x, y, al) => ({ t: x.t + y.t, st: [...x.st, ...y.st], a: al }), new_ = add.map(l => ({ ...l }));
+    if (L.t && MARK.test(new_[0].t) && new_.length > 1) { new_.unshift(blank(L.a)); }
+    new_[0] = join(L, new_[0], L.t ? L.a : new_[0].a); const e = new_.length - 1, p = new_[e].t.length; new_[e] = join(new_[e], Rr, new_[e].t ? new_[e].a : Rr.a);
+    ls.splice(n1, n2 - n1 + 1, ...new_); commit(k, ls, startOf(ls, n1 + e) + p); };
+  // Спільні властивості виділеного поверх оформлення всього поля
+  const current = k => { const base = D.v.st?.[k] || {}, el = ed(k), q = sels[k]; if (!el || !q) return base; const m = readRich(el), cs = m.st.slice(...q).filter((_, i) => /\S/.test(m.text[q[0] + i])), out = { ...base };
+    for (const f of ['c', 's', 'f', 'b', 'i']) { const v = new Set(cs.map(o => o[f] ?? base[f] ?? '')); out[f] = v.size === 1 ? [...v][0] : ''; }
+    const n = p => m.text.slice(0, p).split('\n').length - 1, ls = new Set(m.al.slice(n(q[0]), n(q[1] - 1) + 1).map(a => a || base.a || '')); out.a = ls.size === 1 ? [...ls][0] : ''; return out; };
   // Панель оформлення: одна й та сама для кожного текстового поля
   const bar = (k, name) => { const o = D.v.st?.[k] || {}, e = R.esc, opt = (v, l, cur) => `<option value="${v}"${String(cur || '') === v ? ' selected' : ''}>${l}</option>`;
-    return `<div class="look" data-look="${k}" role="group" aria-label="Оформлення: ${e(name)}"><div class="lookbar"><select data-st="f" aria-label="Шрифт">${opt('', 'Шрифт', o.f)}${Object.entries(R.FONTS).map(([id, f]) => opt(id, e(f[0]), o.f)).join('')}</select><select data-st="s" aria-label="Розмір">${opt('', 'Розмір', o.s)}${[12, 14, 16, 18, 20, 22, 24, 28, 32, 36, 40, 48, 56].map(n => opt(String(n), n, o.s)).join('')}</select><button type="button" data-tog="b" aria-label="Жирний"><b>Ж</b></button><button type="button" data-tog="i" aria-label="Курсив"><i>К</i></button>${aligns(k)}<button type="button" data-pal aria-label="Колір" aria-expanded="false"><span class="dot"></span>Колір</button></div>
+    return `<div class="look" data-look="${k}" role="group" aria-label="Оформлення: ${e(name)}">${RICH.includes(k) ? '<p class="scope" role="status"></p>' : ''}<div class="lookbar"><select data-st="f" aria-label="Шрифт">${opt('', 'Шрифт', o.f)}${Object.entries(R.FONTS).map(([id, f]) => opt(id, e(f[0]), o.f)).join('')}</select><select data-st="s" aria-label="Розмір">${opt('', 'Розмір', o.s)}${SIZES.map(n => opt(String(n), n, o.s)).join('')}</select><button type="button" data-tog="b" aria-label="Жирний"><b>Ж</b></button><button type="button" data-tog="i" aria-label="Курсив"><i>К</i></button>${aligns(k)}<button type="button" data-pal aria-label="Колір" aria-expanded="false"><span class="dot"></span>Колір</button>${LONG.includes(k) ? '<button type="button" data-par>¶ Абзац</button><button type="button" data-list="ul">• Список</button><button type="button" data-list="ol">1. Список</button>' : ''}${RICH.includes(k) ? `<button type="button" data-undo aria-label="Скасувати останню дію" title="Скасувати останню дію"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>` : ''}</div>
     <div class="swatches" hidden>${Object.entries(COLORS).map(([c, n]) => `<button type="button" data-color="${c}" aria-label="${n}" title="${n}" style="background:${c}"></button>`).join('')}<label class="own">Свій колір<input type="color" data-st="c" value="${e(o.c || '#4f1716')}"></label><button type="button" class="textbtn" data-reset>Скинути все</button></div><p class="tip warn" role="status"></p></div>`; };
-  const targets = k => k === 'cap' ? [...dlg.querySelectorAll('[data-cap]')] : k === 'link' ? [...dlg.querySelectorAll('[data-lab],#e-label')] : [$('#e-' + { category: 'cat' }[k]) || $('#e-' + k)].filter(Boolean);
+  const targets = k => ed(k) ? [ed(k)] : k === 'cap' ? [...dlg.querySelectorAll('[data-cap]')] : k === 'link' ? [...dlg.querySelectorAll('[data-lab],#e-label')] : [$('#e-' + { category: 'cat' }[k]) || $('#e-' + k)].filter(Boolean);
   // Поле виглядає так, як текст буде на сторінці
   const preview = () => { paint(); looks(); };
-  const looks = () => dlg.querySelectorAll('[data-look]').forEach(d => { const k = d.dataset.look, o = D.v.st?.[k] || {}, bg = ground(k), dark = R.isDark(bg);
+  const looks = () => dlg.querySelectorAll('[data-look]').forEach(d => { const k = d.dataset.look, whole = D.v.st?.[k] || {}, o = current(k), bg = ground(k), dark = R.isDark(bg);
     const base = dark ? 'color:#f5f0e8' : `color:${k === 'title' ? '#4f1716' : '#493a36'}`, strong = k === 'title' && !D.section || k === 'link';
-    for (const x of targets(k)) x.style.cssText = `${base};${strong ? 'font-weight:600;' : ''}${k === 'title' && D.section || k === 'quote' || k === 'sub' ? 'font-family:Oranienbaum,serif;font-size:24px;' : ''}${R.css(o)};background-color:${bg}`;
-    d.querySelector('.warn').textContent = o.c && contrast(o.c, bg) < (+o.s >= 24 ? 3 : 4.5) ? 'Цей колір погано читається на фоні. Краще вибрати контрастніший.' : '';
+    for (const x of targets(k)) x.style.cssText = `${base};${strong ? 'font-weight:600;' : ''}${k === 'title' && D.section || k === 'quote' || k === 'sub' ? 'font-family:Oranienbaum,serif;font-size:24px;' : ''}${R.css(whole)};background-color:${bg}`;
+    const sc = d.querySelector('.scope'); if (sc) { sc.textContent = sels[k] ? 'Зміниться лише виділене' : 'Зміниться весь текст поля. Щоб змінити частину, виділіть її'; sc.classList.toggle('on', !!sels[k]); }
+    if (document.activeElement?.dataset.st !== 'f') d.querySelector('[data-st=f]').value = o.f || ''; if (document.activeElement?.dataset.st !== 's') d.querySelector('[data-st=s]').value = o.s || '';
+    d.querySelector('.warn').textContent = [whole, ...(ed(k) ? pack(...(m => [m.st, m.text])(readRich(ed(k)))).map(x => ({ ...whole, ...x[2] })) : [])].some(q => q.c && contrast(q.c, bg) < (+q.s >= 24 ? 3 : 4.5)) ? 'Цей колір погано читається на фоні. Краще вибрати контрастніший.' : '';
     d.querySelector('.dot').style.background = o.c || (dark ? '#f5f0e8' : '#4f1716');
     d.querySelector('[data-tog=b]').setAttribute('aria-pressed', o.b === '700'); d.querySelector('[data-tog=i]').setAttribute('aria-pressed', o.i === '1');
     d.querySelectorAll('[data-color]').forEach(b => b.setAttribute('aria-pressed', b.dataset.color === o.c)); d.querySelectorAll('[data-align]').forEach(b => b.setAttribute('aria-pressed', b.dataset.align === o.a)); });
   const paint = () => { dlg.querySelectorAll('[data-box]').forEach(d => { const c = R.col(D.v, d.dataset.box); d.querySelector('.dot').style.background = c || 'linear-gradient(135deg,#fff 46%,#813b3d 47% 53%,#fff 54%)'; d.querySelector('small').textContent = c ? BOXC[c] || c : 'як було'; d.querySelectorAll('[data-color]').forEach(b => b.setAttribute('aria-pressed', b.dataset.color === c)); });
     dlg.querySelectorAll('.stage').forEach(x => x.style.background = R.col(D.v, 'm') || R.col(D.v, 'bg') || '#fff'); };
-  const setLook = (k, f, val) => { const st = D.v.st ||= {}, o = st[k] ||= {}; if (val) o[f] = val; else delete o[f]; if (f === 'a' && D.cats && (k === 'category' || k === 'date')) { const z = st[k === 'date' ? 'category' : 'date'] ||= {}; if (val) z.a = val; else delete z.a; } preview(); };
-  // «Ж» і «К»: якщо виділено частину опису — лише її, інакше весь текст поля
-  const toggle = (k, f) => {
-    const x = targets(k)[0], a = x?.selectionStart, z = x?.selectionEnd;
-    if (x?.tagName === 'TEXTAREA' && k !== 'quote' && a < z) { const m = f === 'b' ? '**' : '__', t = x.value, sel = t.slice(a, z), on = t.slice(a - 2, a) === m && t.slice(z, z + 2) === m;
-      x.value = on ? t.slice(0, a - 2) + sel + t.slice(z + 2) : t.slice(0, a) + m + sel + m + t.slice(z); x.focus(); x.setSelectionRange(on ? a - 2 : a + 2, on ? z - 2 : z + 2); return; }
-    const o = D.v.st?.[k] || {}; setLook(k, f, f === 'b' ? (o.b === '700' ? '400' : '700') : o.i === '1' ? '' : '1');
-  };
+  const setLook = (k, f, val) => {
+    if (onSel(k, (m, a, z) => { if (f === 'a') { const n = p => m.text.slice(0, p).split('\n').length - 1; for (let i = n(a); i <= n(z - 1); i++) m.al[i] = val; } else for (let i = a; i < z; i++) if (m.text[i] !== '\n') val ? m.st[i][f] = val : delete m.st[i][f]; })) return;
+    const st = D.v.st ||= {}, o = st[k] ||= {}; if (val) o[f] = val; else delete o[f]; if (f === 'a' && D.cats && (k === 'category' || k === 'date')) { const z = st[k === 'date' ? 'category' : 'date'] ||= {}; if (val) z.a = val; else delete z.a; } preview(); };
+  // «Ж» і «К» діють на виділене, а без виділення на весь текст поля
+  const toggle = (k, f) => { live(); const o = current(k), base = D.v.st?.[k] || {}, heavy = k === 'title' && !D.section;
+    if (f === 'b') return setLook(k, 'b', (o.b || (heavy ? '700' : '400')) === '700' ? (sels[k] && !heavy && base.b !== '700' ? '' : '400') : '700');
+    setLook(k, 'i', o.i === '1' ? (sels[k] && base.i === '1' ? '0' : '') : '1'); };
   const FMT = { '': 'Як є, без обрізання', '16:9': '16:9, горизонтальне', '9:16': '9:16, вертикальне', '4:3': '4:3', '3:4': '3:4', '1:1': '1:1, квадрат' };
   const sizeText = n => n === 100 ? 'на всю ширину' : n > 50 ? `${n}% ширини, окремим рядком` : `${n}% ширини`;
   // Один рядок списку фото чи відео: зразок на «сторінці», формат, повзунець, підпис
@@ -98,14 +231,15 @@
   const form = () => {
     const v = D.v, e = R.esc, type = R.section(D.key).type;
     D.framed = !D.section || ['text', 'after'].some(k => has(k) && (k === 'text' || v[k])); D.placed = has('photos') && type !== 'reviews'; D.sided = ['hero', 'split'].includes(type);
-    const input = (k, label, id = k) => `<label for="e-${id}">${e(label)}</label><input id="e-${id}" value="${e(v[k])}">${bar(k, label)}`;
-    const area = (k, label, rows) => `<label for="e-${k}">${e(label)}</label><textarea id="e-${k}" rows="${rows}">${e(v[k])}</textarea>${bar(k, label)}`;
+    const ed_ = (k, label, rows) => RICH.includes(k) ? `<div class="rich" id="e-${k}" data-rich="${k}" contenteditable="true" role="textbox" aria-multiline="${rows > 1}" aria-label="${e(label)}" spellcheck="true" style="--rows:${rows}"></div>` : '';
+    const input = (k, label, id = k) => `<label for="e-${id}">${e(label)}</label>${ed_(k, label, 1) || `<input id="e-${id}" value="${e(v[k])}">`}${bar(k, label)}`;
+    const area = (k, label, rows) => `<label for="e-${k}">${e(label)}</label>${ed_(k, label, rows)}${bar(k, label)}`;
     dlg.innerHTML = `<form method="dialog" id="edform"><header><h2>${e(D.head)}</h2><button type="button" data-close aria-label="Закрити">${R.icon('x')}</button></header><div class="edbody">
     ${has('title') ? input('title', D.titleLabel || 'Назва') : ''}
     ${has('sub') ? input('sub', 'Підзаголовок') : ''}
     ${D.cats ? `<label for="e-cat">Категорія</label><select id="e-cat">${D.cats.map(c => `<option${c === v.category ? ' selected' : ''}>${e(c)}</option>`).join('')}</select>${bar('category', 'Категорія')}` : ''}
     ${has('date') ? input('date', D.dateLabel || 'Дата (за бажанням)') : ''}
-    ${has('text') ? area('text', D.textLabel || 'Опис', 7) + '<p class="tip">Щоб змінити лише кілька слів, виділіть їх і натисніть «Ж» або «К». Порожній рядок починає новий абзац, а «- » на початку рядка робить пункт списку.</p>' : ''}
+    ${has('text') ? area('text', D.textLabel || 'Опис', 7) + '<p class="tip">Виділіть слова або рядок, і шрифт, розмір, «Ж», «К», колір та вирівнювання змінять лише їх. Enter або «¶ Абзац» починає новий абзац, Shift+Enter переносить рядок без відступу. «Список» ділить виділене на пункти. Скопійований текст вставляється зі своїм оформленням.</p>' : ''}
     ${has('quote') ? area('quote', 'Цитата', 3) : ''}
     ${has('after') ? area('after', 'Текст під картками', 4) : ''}
     ${D.framed ? `<h3>Рамка, на якій стоїть текст</h3>${colorRow('bg', 'Колір картки')}${colorRow('line', 'Колір рамки')}` : ''}
@@ -116,9 +250,13 @@
     ${has('files') ? `<h3>Документи</h3><ul class="edlist">${v.files.map((x, i) => row('files', i, `<span>${R.icon('file-text')} ${e(x.name)}</span>`)).join('')}</ul><label class="btn ghost up">${R.icon('file-text')}${OPEN ? 'Додати документ' : 'Додати PDF'}<input type="file" id="u-files" accept=".pdf${OPEN ? ',.doc,.docx,.ppt,.pptx,.xls,.xlsx' : ''}" multiple></label><p class="tip">${OPEN ? 'PDF, Word, PowerPoint або Excel до 25 МБ.' : 'Word і PowerPoint поки додавайте посиланням на Google Drive нижче.'}</p>` : ''}
     ${has('links') ? `<h3>Посилання</h3><ul class="edlist">${v.links.map((x, i) => row('links', i, `<div class="lnk"><small>${e(x.url)}</small><input data-lab="${i}" value="${e(x.label)}" placeholder="Напис на кнопці" aria-label="Напис на кнопці"></div>`)).join('')}</ul><div class="addrow"><input id="e-url" placeholder="https://…" aria-label="Адреса посилання" inputmode="url"><input id="e-label" placeholder="Напис на кнопці" aria-label="Напис на кнопці"><button type="button" class="btn ghost" data-addlink>Додати</button></div>${bar('link', 'Написи на кнопках')}` : ''}
     </div><footer><p id="e-status" role="status"></p><button type="button" class="btn ghost" data-close>Скасувати</button><button type="submit" class="btn">Зберегти</button></footer></form>`;
-    preview(); mock();
+    for (const o of [sels, carets, hist]) for (const k in o) delete o[k];
+    dlg.querySelectorAll('[data-rich]').forEach(x => paintRich(x, load(x.dataset.rich)));
+    preview(); mock(); glow();
   };
-  const sync = () => { const v = D.v, g = id => $('#' + id); if (g('e-title')) v.title = g('e-title').value.trim(); for (const k of ['text', 'date', 'sub', 'quote', 'after']) if (g('e-' + k)) v[k] = g('e-' + k).value.trim(); if (g('e-cat')) v.category = g('e-cat').value; dlg.querySelectorAll('[data-cap]').forEach(i => { const [k, n] = i.closest('[data-media]').dataset.media.split('|'); v[k][+n].caption = i.value.trim(); }); dlg.querySelectorAll('[data-lab]').forEach(i => v.links[+i.dataset.lab].label = i.value.trim()); D.pend = ['e-video', 'e-url', 'e-label'].map(i => g(i)?.value || ''); };
+  const sync = () => { const v = D.v, g = id => $('#' + id); if (g('e-date')) v.date = g('e-date').value.trim();
+    dlg.querySelectorAll('[data-rich]').forEach(el => { const k = el.dataset.rich, m = readRich(el), lead = m.text.length - m.text.trimStart().length, t = m.text.trim(), r = pack(m.st.slice(lead, lead + t.length), t), a = m.al.slice(m.text.slice(0, lead).split('\n').length - 1).slice(0, t.split('\n').length).map(x => x || '');
+      v[k] = t; const rt = v.rt ||= {}; if (r.length || a.some(Boolean) || /\*\*|__/.test(t)) rt[k] = { r, ...(a.some(Boolean) ? { a } : {}) }; else delete rt[k]; }); if (g('e-cat')) v.category = g('e-cat').value; dlg.querySelectorAll('[data-cap]').forEach(i => { const [k, n] = i.closest('[data-media]').dataset.media.split('|'); v[k][+n].caption = i.value.trim(); }); dlg.querySelectorAll('[data-lab]').forEach(i => v.links[+i.dataset.lab].label = i.value.trim()); D.pend = ['e-video', 'e-url', 'e-label'].map(i => g(i)?.value || ''); };
   const redraw = () => { const y = $('.edbody')?.scrollTop || 0; form(); $('.edbody').scrollTop = y; ['e-video', 'e-url', 'e-label'].forEach((id, i) => { if ($('#' + id) && D.pend) $('#' + id).value = D.pend[i]; }); };
   const open = d => { D = d; for (const f of ['photos', 'videos', 'files', 'links']) D.v[f] ||= []; D.v.videos = D.v.videos.map(x => typeof x === 'string' ? { src: x } : x); form(); if (!dlg.open) dlg.showModal(); };
 
@@ -132,7 +270,7 @@
       textLabel: contact ? it.title : s.type === 'reviews' ? 'Текст відгуку' : 'Опис' });
   };
   const editTile = (key, id) => { const o = (R.section(key).items || []).find(x => x.id === id); open({ key, head: 'Картка розділу', v: { id, text: '', ...clone(o || {}), title: o?.title || R.page(id).name }, fields: ['title', 'text'], textLabel: 'Короткий опис (за бажанням)' }); };
-  const editSection = key => { const s = R.section(key); open({ key, section: 1, one: 1, head: s.title, titleLabel: 'Заголовок', v: { title: s.title, sub: s.sub, quote: s.quote, after: s.after, text: s.text || '', st: clone(s.st || {}), box: clone(s.box || {}), side: s.side || '', photos: clone(s.photos || []) }, fields: ['tiles', 'news', 'chips', 'contacts'].includes(s.type) ? ['title'] : ['title', 'text', ...['sub', 'quote', 'after'].filter(k => k in s), ...(['hero', 'split', 'timeline'].includes(s.type) ? ['photos'] : [])], textLabel: 'Текст розділу' }); };
+  const editSection = key => { const s = R.section(key); open({ key, section: 1, one: 1, head: s.title, titleLabel: 'Заголовок', v: { title: s.title, sub: s.sub, quote: s.quote, after: s.after, text: s.text || '', st: clone(s.st || {}), rt: clone(s.rt || {}), box: clone(s.box || {}), side: s.side || '', photos: clone(s.photos || []) }, fields: ['tiles', 'news', 'chips', 'contacts'].includes(s.type) ? ['title'] : ['title', 'text', ...['sub', 'quote', 'after'].filter(k => k in s), ...(['hero', 'split', 'timeline'].includes(s.type) ? ['photos'] : [])], textLabel: 'Текст розділу' }); };
 
   // Зменшує фото з телефона до розумного розміру
   const shrink = async f => {
@@ -175,13 +313,28 @@
     if (f && 'reset' in t.dataset) return setBox(f, '');
     if (t.dataset.align) return setLook(k, 'a', D.v.st?.[k]?.a === t.dataset.align ? '' : t.dataset.align);
     if (t.dataset.color) return setLook(k, 'c', t.dataset.color);
+    if ('par' in t.dataset) return paragraph(k);
+    if (t.dataset.list) return makeList(k, t.dataset.list);
+    if ('undo' in t.dataset) return undo(k);
     if (t.dataset.tog) return toggle(k, t.dataset.tog);
     if ('pal' in t.dataset) { const p = t.closest('.look').querySelector('.swatches'); p.hidden = !p.hidden; return t.setAttribute('aria-expanded', !p.hidden); }
-    if ('reset' in t.dataset) { sync(); delete D.v.st?.[k]; return redraw(); }
+    if ('reset' in t.dataset) { if (onSel(k, (m, a, z) => { for (let i = a; i < z; i++) m.st[i] = {}; const n = p => m.text.slice(0, p).split('\n').length - 1; for (let i = n(a); i <= n(z - 1); i++) m.al[i] = ''; })) return; sync(); if (D.v.rt) delete D.v.rt[k]; delete D.v.st?.[k]; return redraw(); }
     if ('close' in t.dataset) dlg.close();
     else if (t.dataset.rm) { sync(); const [k, i] = t.dataset.rm.split('|'); D.v[k].splice(+i, 1); redraw(); }
     else if ('addvideo' in t.dataset || 'addlink' in t.dataset) { const bad = takePending(); sync(); redraw(); $('#e-status').textContent = bad; }
   });
+  // Кнопки панелі не знімають виділення в тексті
+  dlg.addEventListener('mousedown', e => { if (e.target.closest('.look button')) e.preventDefault(); });
+  dlg.addEventListener('focusin', glow); dlg.addEventListener('focusout', () => setTimeout(glow));
+  dlg.addEventListener('paste', e => { const el = e.target.closest?.('[data-rich]'); if (!el) return; e.preventDefault(); const k = el.dataset.rich, c = e.clipboardData, html = c.getData('text/html'), text = c.getData('text/plain').replace(/\r\n?/g, '\n').replace(/\u00a0/g, ' ');
+    let ls = html && LONG.includes(k) ? fromHtml(html, k) : [];
+    if (!ls.length) { const m = readRich(el), s = getSelection(), p = s.rangeCount && el.contains(s.anchorNode) ? offset(m, s.anchorNode, s.anchorOffset) : 0, o = m.text[p - 1] && m.text[p - 1] !== '\n' ? m.st[p - 1] : {}; ls = (['title', 'sub'].includes(k) ? text.replace(/\s*\n\s*/g, ' ').trim() : text).split('\n').map(t => ({ t, st: t.split('').map(() => ({ ...o })), a: '' })); }
+    if (ls.length) insertLines(k, ls); });
+  dlg.addEventListener('drop', e => { if (e.target.closest?.('[data-rich]')) e.preventDefault(); });
+  dlg.addEventListener('beforeinput', e => { const el = e.target.closest?.('[data-rich]'); if (!el) return; if (/^format/.test(e.inputType)) { e.preventDefault(); const f = { formatBold: 'b', formatItalic: 'i' }[e.inputType]; if (f) toggle(el.dataset.rich, f); } else if (/^insert(Paragraph|LineBreak)$/.test(e.inputType)) { const k = el.dataset.rich; if (['title', 'sub'].includes(k)) return e.preventDefault(); if (LONG.includes(k) && e.cancelable) { e.preventDefault(); keep(k); enter(k, e.inputType === 'insertParagraph'); } }
+    else if (e.inputType === 'historyUndo') { e.preventDefault(); undo(el.dataset.rich); }
+    else { const k = el.dataset.rich, now = Date.now(); if (now - (el.kept || 0) > 1200 || /^delete/.test(e.inputType) && sels[k]) keep(k); el.kept = now; } });
+  dlg.addEventListener('keydown', e => { const el = e.target.closest?.('[data-rich]'); if (el && (e.ctrlKey || e.metaKey) && !e.shiftKey && e.code === 'KeyZ') { e.preventDefault(); undo(el.dataset.rich); } });
   dlg.addEventListener('input', e => { const { st, m, v: opt } = e.target.dataset; if (opt) D.v[opt] = e.target.value; if ('own' in e.target.dataset) setBox(e.target.closest('[data-box]').dataset.box, e.target.value); if ('fit' in e.target.dataset) { const [k, i] = e.target.closest('[data-media]').dataset.media.split('|'); D.v[k][+i].fit = e.target.checked ? 'in' : ''; mock(); } if (st) setLook(e.target.closest('[data-look]').dataset.look, st, e.target.value); if (m) { const [k, i] = e.target.closest('[data-media]').dataset.media.split('|'); D.v[k][+i][m] = m === 'size' ? +e.target.value : e.target.value; mock(); } });
   dlg.addEventListener('close', () => { D = null; });
   dlg.addEventListener('submit', async e => {
@@ -195,7 +348,7 @@
     st.textContent = 'Зберігаю…'; const b = e.submitter || dlg.querySelector('[type=submit]'); b.disabled = true;
     try {
       await change(key, s => {
-        if (section) { if (v.title) s.title = v.title; s.st = v.st; s.box = v.box; s.side = v.side; for (const k of D.fields) if (['text', 'sub', 'quote', 'after'].includes(k)) s[k] = v[k]; if (['hero', 'split', 'timeline'].includes(type)) s.photos = v.photos; s.touched = true; return; }
+        if (section) { if (v.title) s.title = v.title; s.st = v.st; s.rt = v.rt; s.box = v.box; s.side = v.side; for (const k of D.fields) if (['text', 'sub', 'quote', 'after'].includes(k)) s[k] = v[k]; if (['hero', 'split', 'timeline'].includes(type)) s.photos = v.photos; s.touched = true; return; }
         const i = s.items.findIndex(x => x.id === v.id);
         i >= 0 ? s.items[i] = v : s.items.push(Object.assign(v, { added: Date.now() }));
       });
