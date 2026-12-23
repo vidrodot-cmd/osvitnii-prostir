@@ -41,7 +41,7 @@
     $('#ownerbar').hidden = false;
     if (OPEN) { $('#signout').onclick = GitStore.signOut; if (sessionStorage.edit) setEdit(true); }
   };
-  const setEdit = on => { S.edit = on; if (OPEN) on ? sessionStorage.edit = '1' : delete sessionStorage.edit; document.body.classList.toggle('editing', on); $('#edittoggle').innerHTML = on ? 'Завершити редагування' : R.icon('pencil') + 'Редагувати сайт'; $('#ownerhint').textContent = on ? 'Редактор 7. Натисніть «Змінити», «Додати» або порожнє місце' : OPEN ? 'Ви увійшли як власниця' : 'Ви бачите це, бо сайт ваш'; draw(); };
+  const setEdit = on => { S.edit = on; if (OPEN) on ? sessionStorage.edit = '1' : delete sessionStorage.edit; document.body.classList.toggle('editing', on); $('#edittoggle').innerHTML = on ? 'Завершити редагування' : R.icon('pencil') + 'Редагувати сайт'; $('#ownerhint').textContent = on ? 'Редактор 8. Натисніть «Змінити», «Додати» або порожнє місце' : OPEN ? 'Ви увійшли як власниця' : 'Ви бачите це, бо сайт ваш'; draw(); };
   $('#edittoggle').onclick = () => setEdit(!S.edit);
 
   /* Форма */
@@ -56,24 +56,89 @@
   const aligns = k => R.section(D.key).type === 'chips' && !D.section ? '' : `<span class="aligns" role="group" aria-label="Вирівнювання">${Object.entries(ALIGN).filter(([a]) => a !== 'justify' || ['text', 'quote', 'after'].includes(k)).map(([a, [n, p]]) => `<button type="button" data-align="${a}" aria-label="${n}" title="${n}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${p}"/></svg></button>`).join('')}</span>`;
   // Вибір кольору картки, рамки чи поля навколо фото
   const BOXC = { ...COLORS, '#ecd6d0': 'Світло-рожевий', '#d9ddd2': 'Шавлія' };
+  // Готові палітри: по вісім відтінків
   const SETS = {
-    'Яскраві': { '#e53935': 'Червоний', '#d81b60': 'Малиновий', '#ff4081': 'Яскраво-рожевий', '#8e24aa': 'Фіолетовий', '#5e35b1': 'Пурпурний', '#3949ab': 'Індиго', '#1e88e5': 'Синій', '#00acc1': 'Бірюзовий', '#00897b': 'Смарагдовий', '#43a047': 'Зелений', '#7cb342': 'Салатовий', '#fdd835': 'Жовтий', '#ffb300': 'Бурштиновий', '#fb8c00': 'Помаранчевий', '#f4511e': 'Кораловий' },
-    'Насичені темні': { '#b71c1c': 'Темно-червоний', '#880e4f': 'Вишневий', '#4a148c': 'Темно-фіолетовий', '#311b92': 'Баклажановий', '#1a237e': 'Темно-синій', '#0d47a1': 'Сапфіровий', '#01579b': 'Морський', '#006064': 'Темна бірюза', '#004d40': 'Малахітовий', '#1b5e20': 'Темно-зелений', '#33691e': 'Трав’яний', '#7a4f01': 'Гірчичний', '#bf360c': 'Теракотовий', '#4e342e': 'Шоколадний', '#212121': 'Чорний' },
-    'Ніжні': { '#ffcdd2': 'Світло-червоний', '#f8bbd0': 'Ніжно-рожевий', '#e1bee7': 'Бузковий', '#d1c4e9': 'Лавандовий', '#c5cae9': 'Світлий індиго', '#bbdefb': 'Блакитний', '#b2ebf2': 'Світла бірюза', '#b2dfdb': 'М’ятний', '#c8e6c9': 'Світло-зелений', '#dcedc8': 'Фісташковий', '#fff9c4': 'Лимонний', '#ffecb3': 'Ванільний', '#ffe0b2': 'Персиковий', '#ffccbc': 'Абрикосовий', '#eceff1': 'Світло-сірий' } };
+    'Веселка': 'e53935 fb8c00 fdd835 43a047 00acc1 1e88e5 5e35b1 d81b60',
+    'Неон': 'ff1744 ff6d00 ffea00 76ff03 00e676 00e5ff 2979ff d500f9',
+    'Цукерки': 'ff4f81 ff7bac ffb3d1 ffd166 8ae3d0 5bc0eb 9b5de5 f15bb5',
+    'Тропіки': 'ff5964 ffa62b ffe74c 8ac926 2ec4b6 0091ad 5f0f40 9a031e',
+    'Літо': 'ff6b6b ffa94d ffe066 a9e34b 38d9a9 4dabf7 748ffc f783ac',
+    'Мексика': 'c1121f f77f00 fcbf49 2a9d8f 006d77 7209b7 f72585 3a0ca3',
+    'Червоні': '5c0011 8b0000 b71c1c d32f2f f44336 ef5350 ff8a80 ffcdd2',
+    'Рожеві': '880e4f ad1457 d81b60 ec407a ff4081 ff80ab f8bbd0 fce4ec',
+    'Помаранчеві': '7f2a00 bf360c e64a19 ff5722 fb8c00 ffa726 ffcc80 ffe0b2',
+    'Жовті та золоті': '6b4e00 9a7000 b8860b d4a017 f2b705 ffca28 ffe57f fff4c2',
+    'Зелені': '0b3d1e 1b5e20 2e7d32 43a047 66bb6a 9ccc65 c5e1a5 e8f5e9',
+    'Смарагд і м’ята': '00332c 004d40 00796b 009688 26a69a 64d8cb a7ede3 e0f7f4',
+    'Бірюзові': '00363a 006064 00838f 00acc1 26c6da 80deea b2ebf2 e0f7fa',
+    'Сині': '071a52 0d47a1 1565c0 1e88e5 42a5f5 64b5f6 90caf9 e3f2fd',
+    'Фіолетові': '2a0a4a 4a148c 6a1b9a 8e24aa ab47bc ba68c8 ce93d8 f3e5f5',
+    'Коричневі': '2e1a12 4e342e 6d4c41 8d6e63 a47551 c19a6b ddbea9 f1e3d3',
+    'Сірі та чорний': '000000 212121 424242 616161 8d8d8d bdbdbd e0e0e0 fafafa',
+    'Захід сонця': '3d1e6d 6a0572 ab1e6f d7263d f46036 ff9f1c ffbf69 ffe8d6',
+    'Морський бриз': '03045e 023e8a 0077b6 0096c7 48cae4 90e0ef f4d58d ee6c4d',
+    'Весняний сад': '2d6a4f 52b788 b7e4c7 f9c6d7 f28fb1 d6336c ffe066 74c0fc',
+    'Осінь': '582f0e 7f4f24 9c2c13 bc3908 e36414 f6aa1c 606c38 283618',
+    'Зимовий ранок': '0b2545 13315c 134074 5c7aea 8da9c4 b8d8f8 e0ecf8 c77dff',
+    'Лаванда': '3c2a5d 5e4b8b 7e6bb4 9d8cd6 c3b1e1 e6ddf5 9caf88 f7c8e0',
+    'Ягоди': '3b0a2a 6d1a47 9b1d54 c2255c e64980 7b2cbf 4361ee ffdeeb',
+    'Кава й шоколад': '1f120c 3e2723 5d4037 7b4b2a a9744f c89f7b e6ccb2 f7ede2',
+    'Українська вишиванка': 'b80c09 e01e37 1a1a1a 005bbb 0f4c9a ffd500 f2b600 2b7a3f',
+    'Петриківський розпис': 'c1121f e85d04 ffba08 3f7d20 0f5132 1d4e89 6a0572 fff3d6',
+    'Дорогоцінне каміння': '9b111e e0115f 50c878 046307 0f52ba 082567 9966cc ffbf00',
+    'Ретро': '264653 2a9d8f 8ab17d e9c46a f4a261 e76f51 9c4a3c f1e9da',
+    'Скандинавська': '2b2d42 4a5568 8d99ae cbd5e1 edf2f4 d9ae94 a3b18a 588157',
+    'Пастель': 'ffadad ffd6a5 fdffb6 caffbf 9bf6ff a0c4ff bdb2ff ffc6ff',
+    'Пудрова ніжність': 'f8e1e7 f3c9d3 e5b3bb d8a7b1 b6838d efe7da fae8e0 b6e2d3',
+    'Ділова': '0b1f3a 1f3a5f 2f5d8a 4f81bd 7f8c8d b03a2e c9a227 ecf0f1',
+    'Космос': '0b0c2a 1b1b4b 3a0ca3 7209b7 b5179e f72585 4cc9f0 f9f871' };
+  for (const n in SETS) SETS[n] = Object.fromEntries(SETS[n].split(' ').map((c, i) => ['#' + c, `${n}, ${i + 1}`]));
   const sets = box => { const own = box ? BOXC : COLORS, known = new Set([own, ...Object.values(SETS)].flatMap(Object.keys)), mine = [...new Set([...JSON.stringify(S.site).matchAll(/"(?:c|bg|line|m)":"(#[0-9a-f]{6})"/g)].map(m => m[1]))].filter(c => !known.has(c)).slice(-15);
-    return { 'Палітра сайту': own, ...SETS, ...(mine.length ? { 'Мої': Object.fromEntries(mine.map(c => [c, c])) } : {}) }; };
+    return { ...(mine.length ? { 'Мої кольори': Object.fromEntries(mine.map(c => [c, c])) } : {}), 'Палітра сайту': own, ...SETS }; };
   // Панель вибору кольору: палітри, колірне коло, яскравість, код і піпетка
   const picker = p => { const box = !!p.closest('[data-box]'), all = sets(box), names = Object.keys(all);
-    p.innerHTML = `<div class="setnames" role="group" aria-label="Палітри">${names.map((n, i) => `<button type="button" data-set="${i}" aria-pressed="${!i}">${n}</button>`).join('')}</div>
-      ${names.map((n, i) => `<div class="set" data-setbox="${i}"${i ? ' hidden' : ''}>${Object.entries(all[n]).map(([c, l]) => `<button type="button" data-color="${c}" aria-label="${l}" title="${l}" style="background:${c}"></button>`).join('')}</div>`).join('')}
+    p.innerHTML = `<div class="picks"><button type="button" data-page>${R.icon('image')}Піпетка зі сторінки</button><label class="shot">З іншого фото<input type="file" accept="image/*" data-shot></label></div>
+      <div class="shotbox" hidden><p class="tip">Торкніться місця на фото, щоб узяти його колір.</p><canvas data-shotc></canvas></div>
+      <div class="sets" tabindex="0" role="group" aria-label="Готові палітри">${names.map(n => `<section><h4>${n}</h4><div class="set">${Object.entries(all[n]).map(([c, l]) => `<button type="button" data-color="${c}" aria-label="${l}" title="${l}" style="background:${c}"></button>`).join('')}</div></section>`).join('')}</div>
       <div class="wheelrow"><div class="wheel" data-wheel><i class="dark"></i><i class="knob"></i></div><div class="wheelside"><label>Яскравість<input type="range" min="0" max="100" value="90" data-val aria-label="Яскравість"></label><label>Код кольору<input data-hex maxlength="7" placeholder="#e53935" autocomplete="off" spellcheck="false"></label></div></div>
-      <div class="picks">${window.EyeDropper ? '<button type="button" data-drop>Піпетка</button>' : ''}<label class="shot">Піпетка з фото<input type="file" accept="image/*" data-shot></label><button type="button" class="textbtn" data-reset>${box ? 'Як було' : 'Скинути все'}</button></div>
-      <div class="shotbox" hidden><p class="tip">Торкніться місця на фото, щоб узяти його колір.</p><canvas data-shotc></canvas></div>`; p.hsv = { h: 0, s: .8, v: .9 }; };
+      <button type="button" class="textbtn" data-reset>${box ? 'Як було' : 'Скинути все'}</button>`; p.hsv = { h: 0, s: .8, v: .9 }; };
   const toHex = ({ h, s: q, v }) => '#' + [5, 3, 1].map(n => { const k = (n + h / 60) % 6; return Math.round(255 * (v - v * q * Math.max(0, Math.min(k, 4 - k, 1)))).toString(16).padStart(2, '0'); }).join('');
   const toHsv = c => { const [x, y, z] = [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255), v = Math.max(x, y, z), d = v - Math.min(x, y, z), h = !d ? 0 : v === x ? ((y - z) / d + 6) % 6 : v === y ? (z - x) / d + 2 : (x - y) / d + 4; return { h: h * 60, s: v ? d / v : 0, v }; };
   const showWheel = p => { const { h, s: q, v } = p.hsv, a = h * Math.PI / 180, w = p.querySelector('[data-wheel]'); w.querySelector('.dark').style.opacity = (1 - v) * .6; const kn = w.querySelector('.knob'); kn.style.left = 50 + 50 * q * Math.sin(a) + '%'; kn.style.top = 50 - 50 * q * Math.cos(a) + '%'; kn.style.background = toHex(p.hsv);
     const r = p.querySelector('[data-val]'); if (document.activeElement !== r) r.value = Math.round(v * 100); const x = p.querySelector('[data-hex]'); if (document.activeElement !== x) x.value = p.shown || ''; };
   const syncWheel = (d, c) => { const p = d.querySelector('.swatches'); if (!p?.hsv) return; c = /^#[0-9a-f]{6}$/i.test(c || '') ? c.toLowerCase() : ''; p.shown = c; if (c && toHex(p.hsv) !== c) { const n = toHsv(c); if (!n.s || !n.v) n.h = p.hsv.h; p.hsv = n; p.lit = false; } showWheel(p); };
+  // Список шрифтів: кожен показано ним самим, файл шрифту вантажиться, коли рядок видно
+  const FGROUPS = {'Рукописні': ['caveat', 'marckscript', 'badscript', 'pacifico', 'greatvibes', 'comforter', 'shantellsans', 'pangolin', 'neucha', 'amaticsc', 'balsamiqsans', 'kurale'], 'Незвичайні': ['lobster', 'pattaya', 'ruslandisplay', 'monomakh', 'oi', 'kablammo', 'rubikbubbles', 'rubikwetpaint', 'rubikpuddles', 'rubikgemstones', 'rubikvinyl', 'rubikmaze', 'pressstart2p', 'climatecrisis', 'underdog', 'kellyslab'], 'Для заголовків': ['unbounded', 'delagothicone', 'russoone', 'yesevaone', 'rubikmonoone', 'stalinistone', 'seymourone', 'daysone', 'tektur', 'oswald', 'yanonekaffeesatz', 'poiretone', 'handjet'], 'Класичні': ['oran', 'play', 'lora', 'times', 'georgia', 'prata', 'forum', 'cormorantgaramond', 'cormorantunicase', 'philosopher', 'alice', 'merriweather', 'ptserif', 'oldstandardtt', 'vollkorn', 'gabriela', 'bonanova'], 'Сучасні': ['golos', 'mont', 'roboto', 'comf', 'arial', 'montserratalternates', 'opensans', 'nunito', 'raleway', 'manrope', 'jura', 'exo2', 'tenorsans', 'marmelad', 'geologica', 'playsans', 'ubuntu']};
+  const fillFonts = x => { x.innerHTML = `<button type="button" data-font="">Звичайний шрифт сайту</button>` + Object.entries(FGROUPS).map(([g, ids]) => `<h4>${g}</h4>${ids.map(id => `<button type="button" data-font="${id}"><span>Освітній простір, їжак і ґанок</span><small>${R.esc(R.FONTS[id][0])}</small></button>`).join('')}`).join('');
+    const io = new IntersectionObserver(q => q.forEach(e => { if (e.isIntersecting) { e.target.querySelector('span').style.cssText = R.css({ f: e.target.dataset.font }); io.unobserve(e.target); } }), { root: x, rootMargin: '120px' }); x.querySelectorAll('[data-font]:not([data-font=""])').forEach(b => io.observe(b)); };
+
+  /* Піпетка зі сторінки: вікно редагування ховається, власниця торкається фото чи фону, бере колір і повертається */
+  let picking = null;
+  const pixels = async el => { // малюнок елемента такий, як на екрані
+    const b = el.getBoundingClientRect(), video = el.tagName === 'VIDEO', src = video ? el : await fetch(el.currentSrc || el.src, { cache: 'reload' }).then(x => x.blob()).then(createImageBitmap).catch(() => el);
+    const w = video ? el.videoWidth : src.width || el.naturalWidth, h = video ? el.videoHeight : src.height || el.naturalHeight, st = getComputedStyle(el), c = document.createElement('canvas'), d = Math.min(2, devicePixelRatio || 1);
+    c.width = Math.max(1, Math.round(b.width * d)); c.height = Math.max(1, Math.round(b.height * d));
+    const fit = st.objectFit === 'cover' ? Math.max(c.width / w, c.height / h) : st.objectFit === 'contain' || video ? Math.min(c.width / w, c.height / h) : 0, dw = fit ? w * fit : c.width, dh = fit ? h * fit : c.height, pos = st.objectPosition.split(' ').map(x => /%/.test(x) ? parseFloat(x) / 100 : .5);
+    const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(src, (c.width - dw) * pos[0], (c.height - dh) * (pos[1] ?? .5), dw, dh); return { x, c, d }; };
+  const rgb = v => { const m = (v || '').match(/rgba?\(([\d.]+)[, ]+([\d.]+)[, ]+([\d.]+)(?:[,/ ]+([\d.]+))?/); return m && +(m[4] ?? 1) > .5 ? '#' + [1, 2, 3].map(i => Math.round(m[i]).toString(16).padStart(2, '0')).join('') : ''; };
+  const pickOnPage = btn => {
+    live(); const scroll = $('.edbody').scrollTop, bar = document.createElement('div'), y = window.scrollY; bar.id = 'pickbar';
+    bar.innerHTML = '<p role="status">Прокрутіть сторінку й торкніться фото, відео або будь-якого місця</p><div class="found"></div><button type="button" class="btn ghost" data-stop>Скасувати</button>';
+    const done = c => { removeEventListener('click', tap, true); document.body.classList.remove('picking'); bar.remove(); window.scrollTo({ top: y, behavior: 'instant' }); dlg.showModal(); picking = null; $('.edbody').scrollTop = scroll; if (c && btn.isConnected) useColor(btn, c); preview(); glow(); };
+    const show = (list, loupe) => { const f = bar.querySelector('.found'); f.replaceChildren(); if (loupe) f.append(loupe); for (const [c, l] of list) { const x = document.createElement('button'); x.type = 'button'; x.className = 'btn take'; x.dataset.take = c; x.innerHTML = `<span class="dot" style="background:${c}"></span>${l}`; f.append(x); } bar.querySelector('p').textContent = loupe ? 'Можна уточнити: торкніться точки на збільшеному фото' : 'Візьміть колір або торкніться іншого місця'; };
+    const at = (p, px, py) => { const q = p.x.getImageData(Math.min(p.c.width - 1, Math.max(0, px)), Math.min(p.c.height - 1, Math.max(0, py)), 1, 1).data; return '#' + [q[0], q[1], q[2]].map(v => v.toString(16).padStart(2, '0')).join(''); };
+    const tap = async e => {
+      e.preventDefault(); e.stopImmediatePropagation(); const t = e.target;
+      if (bar.contains(t)) { if (t.closest('[data-stop]')) return done(); const k = t.closest('[data-take]'); if (k) return done(k.dataset.take); if (t.tagName === 'CANVAS') t.refine(e); return; }
+      const under = document.elementsFromPoint(e.clientX, e.clientY).filter(x => !bar.contains(x)), pic = under.find(x => /^(IMG|VIDEO)$/.test(x.tagName));
+      if (pic) try { const p = await pixels(pic); if (!picking) return; const b = pic.getBoundingClientRect(); let px = Math.round((e.clientX - b.left) * p.d), py = Math.round((e.clientY - b.top) * p.d);
+        const N = 21, z = document.createElement('canvas'); z.width = z.height = N * 6; const draw = () => { const x = z.getContext('2d'); x.imageSmoothingEnabled = false; x.fillStyle = '#fff'; x.fillRect(0, 0, z.width, z.height); x.drawImage(p.c, px - 10, py - 10, N, N, 0, 0, z.width, z.height); x.lineWidth = 2; x.strokeStyle = '#000'; x.strokeRect(59, 59, 8, 8); x.strokeStyle = '#fff'; x.strokeRect(57, 57, 12, 12); show([[at(p, px, py), 'Взяти цей колір']], z); };
+        z.refine = v => { const q = z.getBoundingClientRect(); px += Math.floor((v.clientX - q.left) / q.width * N) - 10; py += Math.floor((v.clientY - q.top) / q.height * N) - 10; draw(); }; return draw(); } catch { return void (bar.querySelector('p').textContent = 'З цього фото не вдалося взяти колір. Спробуйте «З іншого фото».'); }
+      const list = []; for (const x of under) { const s = getComputedStyle(x), c = rgb(s.backgroundColor) || (/gradient/.test(s.backgroundImage) ? rgb(s.backgroundImage) : ''); if (c) { list.push([c, 'Колір фону']); break; } }
+      if (under[0] && [...under[0].childNodes].some(x => x.nodeType === 3 && x.data.trim())) { const c = rgb(getComputedStyle(under[0]).color); if (c) list.push([c, 'Колір тексту']); }
+      if (list.length) show(list); };
+    picking = bar; dlg.close(); document.body.classList.add('picking'); document.body.append(bar); addEventListener('click', tap, true); };
+  document.addEventListener('keydown', e => { if (picking && e.key === 'Escape') { e.preventDefault(); setTimeout(() => picking?.querySelector('[data-stop]').click(), 30); } });
   // Застосовує колір до виділеного тексту, поля або рамки
   const useColor = (el, c) => { const d = el.closest('.look'); d.dataset.box ? setBox(d.dataset.box, c) : setLook(d.dataset.look, 'c', c); };
   const colorRow = (f, label) => `<div class="look crow" data-box="${f}"><button type="button" class="pick" data-pal aria-expanded="false"><span class="dot"></span>${label}<small></small></button><div class="swatches" hidden></div></div>`;
@@ -223,8 +288,8 @@
     const n = p => m.text.slice(0, p).split('\n').length - 1, ls = new Set(m.al.slice(n(q[0]), n(q[1] - 1) + 1).map(a => alignOf(a) || base.a || '')); out.a = ls.size === 1 ? [...ls][0] : ''; return out; };
   // Панель оформлення: одна й та сама для кожного текстового поля
   const bar = (k, name) => { const o = D.v.st?.[k] || {}, e = R.esc, opt = (v, l, cur) => `<option value="${v}"${String(cur || '') === v ? ' selected' : ''}>${l}</option>`;
-    return `<div class="look" data-look="${k}" role="group" aria-label="Оформлення: ${e(name)}">${RICH.includes(k) ? '<p class="scope" role="status"></p>' : ''}<div class="lookbar"><select data-st="f" aria-label="Шрифт">${opt('', 'Шрифт', o.f)}${Object.entries(R.FONTS).map(([id, f]) => opt(id, e(f[0]), o.f)).join('')}</select><select data-st="s" aria-label="Розмір">${opt('', 'Розмір', o.s)}${SIZES.map(n => opt(String(n), n, o.s)).join('')}</select><button type="button" data-tog="b" aria-label="Жирний"><b>Ж</b></button><button type="button" data-tog="i" aria-label="Курсив"><i>К</i></button>${aligns(k)}<button type="button" data-pal aria-label="Колір" aria-expanded="false"><span class="dot"></span>Колір</button>${LONG.includes(k) ? '<button type="button" data-par>¶ Абзац</button><button type="button" data-ind title="Відступ першого слова">⇥ Відступ</button><button type="button" data-list="ul">• Список</button><button type="button" data-list="ol">1. Список</button>' : ''}${RICH.includes(k) ? `<button type="button" data-undo aria-label="Скасувати останню дію" title="Скасувати останню дію"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>` : ''}</div>
-    <div class="swatches" hidden></div><p class="tip warn" role="status"></p></div>`; };
+    return `<div class="look" data-look="${k}" role="group" aria-label="Оформлення: ${e(name)}">${RICH.includes(k) ? '<p class="scope" role="status"></p>' : ''}<div class="lookbar"><button type="button" class="fontbtn" data-fonts aria-expanded="false"><span>Шрифт</span></button><select data-st="s" aria-label="Розмір">${opt('', 'Розмір', o.s)}${SIZES.map(n => opt(String(n), n, o.s)).join('')}</select><button type="button" data-tog="b" aria-label="Жирний"><b>Ж</b></button><button type="button" data-tog="i" aria-label="Курсив"><i>К</i></button>${aligns(k)}<button type="button" data-pal aria-label="Колір" aria-expanded="false"><span class="dot"></span>Колір</button>${LONG.includes(k) ? '<button type="button" data-par>¶ Абзац</button><button type="button" data-ind title="Відступ першого слова">⇥ Відступ</button><button type="button" data-list="ul">• Список</button><button type="button" data-list="ol">1. Список</button>' : ''}${RICH.includes(k) ? `<button type="button" data-undo aria-label="Скасувати останню дію" title="Скасувати останню дію"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>` : ''}</div>
+    <div class="fontlist" hidden></div><div class="swatches" hidden></div><p class="tip warn" role="status"></p></div>`; };
   const targets = k => ed(k) ? [ed(k)] : k === 'cap' ? [...dlg.querySelectorAll('[data-cap]')] : k === 'link' ? [...dlg.querySelectorAll('[data-lab],#e-label')] : [$('#e-' + { category: 'cat' }[k]) || $('#e-' + k)].filter(Boolean);
   // Поле виглядає так, як текст буде на сторінці
   const preview = () => { paint(); looks(); };
@@ -232,7 +297,7 @@
     const base = dark ? 'color:#f5f0e8' : `color:${k === 'title' ? '#4f1716' : '#493a36'}`, strong = k === 'title' && !D.section || k === 'link';
     for (const x of targets(k)) x.style.cssText = `${base};${strong ? 'font-weight:600;' : ''}${k === 'title' && D.section || k === 'quote' || k === 'sub' ? 'font-family:Oranienbaum,serif;font-size:24px;' : ''}${R.css(whole)};background-color:${bg}`;
     const sc = d.querySelector('.scope'); if (sc) { sc.textContent = sels[k] ? 'Зміниться лише виділене' : 'Зміниться весь текст поля. Щоб змінити частину, виділіть її'; sc.classList.toggle('on', !!sels[k]); }
-    if (document.activeElement?.dataset.st !== 'f') d.querySelector('[data-st=f]').value = o.f || ''; if (document.activeElement?.dataset.st !== 's') d.querySelector('[data-st=s]').value = o.s || '';
+    const fb = d.querySelector('[data-fonts] span'); fb.textContent = R.FONTS[o.f]?.[0] || 'Шрифт'; fb.style.fontFamily = R.FONTS[o.f]?.[1] || ''; d.querySelectorAll('[data-font]').forEach(b => b.setAttribute('aria-pressed', b.dataset.font === (o.f || ''))); if (document.activeElement?.dataset.st !== 's') d.querySelector('[data-st=s]').value = o.s || '';
     d.querySelector('.warn').textContent = [whole, ...(ed(k) ? pack(...(m => [m.st, m.text])(readRich(ed(k)))).map(x => ({ ...whole, ...x[2] })) : [])].some(q => q.c && contrast(q.c, bg) < (+q.s >= 24 ? 3 : 4.5)) ? 'Цей колір погано читається на фоні. Краще вибрати контрастніший.' : '';
     d.querySelector('.dot').style.background = o.c || (dark ? '#f5f0e8' : '#4f1716');
     d.querySelector('[data-tog=b]').setAttribute('aria-pressed', o.b === '700'); d.querySelector('[data-tog=i]').setAttribute('aria-pressed', o.i === '1');
@@ -339,8 +404,9 @@
     const t = e.target.closest('button'); if (!t) return;
     const k = t.closest('[data-look]')?.dataset.look;
     const f = t.closest('[data-box]')?.dataset.box, pal = t.closest('.swatches');
-    if (t.dataset.set) { pal.querySelectorAll('[data-set]').forEach(b => b.setAttribute('aria-pressed', b === t)); return pal.querySelectorAll('[data-setbox]').forEach(b => b.hidden = b.dataset.setbox !== t.dataset.set); }
-    if ('drop' in t.dataset) return new EyeDropper().open().then(x => { const c = hex(x.sRGBHex); if (c && t.isConnected) useColor(t, c); }).catch(() => {});
+    if ('page' in t.dataset) return pickOnPage(t);
+    if ('fonts' in t.dataset) { const x = t.closest('.look').querySelector('.fontlist'); if (!x.children.length) fillFonts(x); x.hidden = !x.hidden; t.setAttribute('aria-expanded', !x.hidden); if (!x.hidden) { const l = t.closest('.look'); l.querySelector('.swatches').hidden = true; l.querySelector('[data-pal]').setAttribute('aria-expanded', false); } if (!x.hidden) x.querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest' }); return preview(); }
+    if ('font' in t.dataset) return setLook(k, 'f', t.dataset.font);
     if (f && t.dataset.color) return setBox(f, t.dataset.color);
     if (f && 'reset' in t.dataset) return setBox(f, '');
     if (t.dataset.align) return setLook(k, 'a', current(k).a === t.dataset.align ? '' : t.dataset.align);
@@ -350,14 +416,14 @@
     if (t.dataset.list) return makeList(k, t.dataset.list);
     if ('undo' in t.dataset) return undo(k);
     if (t.dataset.tog) return toggle(k, t.dataset.tog);
-    if ('pal' in t.dataset) { const p = t.closest('.look').querySelector('.swatches'); if (!p.hsv) { picker(p); preview(); } p.hidden = !p.hidden; return t.setAttribute('aria-expanded', !p.hidden); }
+    if ('pal' in t.dataset) { const p = t.closest('.look').querySelector('.swatches'); if (!p.hsv) { picker(p); preview(); } p.hidden = !p.hidden; const fl = t.closest('.look').querySelector('.fontlist'); if (fl && !p.hidden) { fl.hidden = true; t.closest('.look').querySelector('[data-fonts]').setAttribute('aria-expanded', false); } return t.setAttribute('aria-expanded', !p.hidden); }
     if ('reset' in t.dataset) { if (onSel(k, (m, a, z) => { for (let i = a; i < z; i++) m.st[i] = {}; const n = p => m.text.slice(0, p).split('\n').length - 1; for (let i = n(a); i <= n(z - 1); i++) m.al[i] = ''; })) return; sync(); if (D.v.rt) delete D.v.rt[k]; delete D.v.st?.[k]; return redraw(); }
     if ('close' in t.dataset) dlg.close();
     else if (t.dataset.rm) { sync(); const [k, i] = t.dataset.rm.split('|'); D.v[k].splice(+i, 1); redraw(); }
     else if ('addvideo' in t.dataset || 'addlink' in t.dataset) { const bad = takePending(); sync(); redraw(); $('#e-status').textContent = bad; }
   });
   // Кнопки панелі не знімають виділення в тексті
-  dlg.addEventListener('mousedown', e => { if (e.target.closest('.look button,.wheel,[data-shotc]')) e.preventDefault(); });
+  dlg.addEventListener('mousedown', e => { if (e.target.closest('.look button,.wheel,[data-shotc],.sets')) e.preventDefault(); });
   // Колірне коло: можна вести пальцем або мишею
   let drag = null;
   const onWheel = e => { const w = drag, p = w.closest('.swatches'), b = w.getBoundingClientRect(), x = (e.clientX - b.left) / b.width * 2 - 1, y = (e.clientY - b.top) / b.height * 2 - 1; p.hsv = { h: (Math.atan2(x, -y) * 180 / Math.PI + 360) % 360, s: Math.min(1, Math.hypot(x, y)), v: p.lit ? Math.max(p.hsv.v, .05) : Math.max(p.hsv.v, .9) }; p.lit = true; paintColor(w, p); };
@@ -382,7 +448,7 @@
     else { const k = el.dataset.rich, now = Date.now(); if (now - (el.kept || 0) > 1200 || /^delete/.test(e.inputType) && sels[k]) keep(k); el.kept = now; } });
   dlg.addEventListener('keydown', e => { if (e.key === 'Enter' && 'hex' in e.target.dataset) return e.preventDefault(); const el = e.target.closest?.('[data-rich]'); if (el && (e.ctrlKey || e.metaKey) && !e.shiftKey && e.code === 'KeyZ') { e.preventDefault(); undo(el.dataset.rich); } });
   dlg.addEventListener('input', e => { const { st, m, v: opt } = e.target.dataset; if (opt) D.v[opt] = e.target.value; if ('val' in e.target.dataset) { const p = e.target.closest('.swatches'); p.hsv.v = e.target.value / 100; p.lit = true; paintColor(e.target, p); } if ('hex' in e.target.dataset) { const x = e.target.value.trim().replace(/^#?/, '#').toLowerCase(); if (/^#[0-9a-f]{6}$/.test(x)) useColor(e.target, x); } if ('fit' in e.target.dataset) { const [k, i] = e.target.closest('[data-media]').dataset.media.split('|'); D.v[k][+i].fit = e.target.checked ? 'in' : ''; mock(); } if (st) setLook(e.target.closest('[data-look]').dataset.look, st, e.target.value); if (m) { const [k, i] = e.target.closest('[data-media]').dataset.media.split('|'); D.v[k][+i][m] = m === 'size' ? +e.target.value : e.target.value; mock(); } });
-  dlg.addEventListener('close', () => { D = null; });
+  dlg.addEventListener('close', () => { if (!picking) D = null; });
   dlg.addEventListener('submit', async e => {
     e.preventDefault();
     const st = $('#e-status');
