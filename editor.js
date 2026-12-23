@@ -41,7 +41,7 @@
     $('#ownerbar').hidden = false;
     if (OPEN) { $('#signout').onclick = GitStore.signOut; if (sessionStorage.edit) setEdit(true); }
   };
-  const setEdit = on => { S.edit = on; if (OPEN) on ? sessionStorage.edit = '1' : delete sessionStorage.edit; document.body.classList.toggle('editing', on); $('#edittoggle').innerHTML = on ? 'Завершити редагування' : R.icon('pencil') + 'Редагувати сайт'; $('#ownerhint').textContent = on ? 'Редактор 6. Натисніть «Змінити», «Додати» або порожнє місце' : OPEN ? 'Ви увійшли як власниця' : 'Ви бачите це, бо сайт ваш'; draw(); };
+  const setEdit = on => { S.edit = on; if (OPEN) on ? sessionStorage.edit = '1' : delete sessionStorage.edit; document.body.classList.toggle('editing', on); $('#edittoggle').innerHTML = on ? 'Завершити редагування' : R.icon('pencil') + 'Редагувати сайт'; $('#ownerhint').textContent = on ? 'Редактор 7. Натисніть «Змінити», «Додати» або порожнє місце' : OPEN ? 'Ви увійшли як власниця' : 'Ви бачите це, бо сайт ваш'; draw(); };
   $('#edittoggle').onclick = () => setEdit(!S.edit);
 
   /* Форма */
@@ -56,7 +56,27 @@
   const aligns = k => R.section(D.key).type === 'chips' && !D.section ? '' : `<span class="aligns" role="group" aria-label="Вирівнювання">${Object.entries(ALIGN).filter(([a]) => a !== 'justify' || ['text', 'quote', 'after'].includes(k)).map(([a, [n, p]]) => `<button type="button" data-align="${a}" aria-label="${n}" title="${n}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${p}"/></svg></button>`).join('')}</span>`;
   // Вибір кольору картки, рамки чи поля навколо фото
   const BOXC = { ...COLORS, '#ecd6d0': 'Світло-рожевий', '#d9ddd2': 'Шавлія' };
-  const colorRow = (f, label) => `<div class="look crow" data-box="${f}"><button type="button" class="pick" data-pal aria-expanded="false"><span class="dot"></span>${label}<small></small></button><div class="swatches" hidden>${Object.entries(BOXC).map(([c, n]) => `<button type="button" data-color="${c}" aria-label="${n}" title="${n}" style="background:${c}"></button>`).join('')}<label class="own">Свій колір<input type="color" data-own value="${R.col(D.v, f) || '#f5f0e8'}"></label><button type="button" class="textbtn" data-reset>Як було</button></div></div>`;
+  const SETS = {
+    'Яскраві': { '#e53935': 'Червоний', '#d81b60': 'Малиновий', '#ff4081': 'Яскраво-рожевий', '#8e24aa': 'Фіолетовий', '#5e35b1': 'Пурпурний', '#3949ab': 'Індиго', '#1e88e5': 'Синій', '#00acc1': 'Бірюзовий', '#00897b': 'Смарагдовий', '#43a047': 'Зелений', '#7cb342': 'Салатовий', '#fdd835': 'Жовтий', '#ffb300': 'Бурштиновий', '#fb8c00': 'Помаранчевий', '#f4511e': 'Кораловий' },
+    'Насичені темні': { '#b71c1c': 'Темно-червоний', '#880e4f': 'Вишневий', '#4a148c': 'Темно-фіолетовий', '#311b92': 'Баклажановий', '#1a237e': 'Темно-синій', '#0d47a1': 'Сапфіровий', '#01579b': 'Морський', '#006064': 'Темна бірюза', '#004d40': 'Малахітовий', '#1b5e20': 'Темно-зелений', '#33691e': 'Трав’яний', '#7a4f01': 'Гірчичний', '#bf360c': 'Теракотовий', '#4e342e': 'Шоколадний', '#212121': 'Чорний' },
+    'Ніжні': { '#ffcdd2': 'Світло-червоний', '#f8bbd0': 'Ніжно-рожевий', '#e1bee7': 'Бузковий', '#d1c4e9': 'Лавандовий', '#c5cae9': 'Світлий індиго', '#bbdefb': 'Блакитний', '#b2ebf2': 'Світла бірюза', '#b2dfdb': 'М’ятний', '#c8e6c9': 'Світло-зелений', '#dcedc8': 'Фісташковий', '#fff9c4': 'Лимонний', '#ffecb3': 'Ванільний', '#ffe0b2': 'Персиковий', '#ffccbc': 'Абрикосовий', '#eceff1': 'Світло-сірий' } };
+  const sets = box => { const own = box ? BOXC : COLORS, known = new Set([own, ...Object.values(SETS)].flatMap(Object.keys)), mine = [...new Set([...JSON.stringify(S.site).matchAll(/"(?:c|bg|line|m)":"(#[0-9a-f]{6})"/g)].map(m => m[1]))].filter(c => !known.has(c)).slice(-15);
+    return { 'Палітра сайту': own, ...SETS, ...(mine.length ? { 'Мої': Object.fromEntries(mine.map(c => [c, c])) } : {}) }; };
+  // Панель вибору кольору: палітри, колірне коло, яскравість, код і піпетка
+  const picker = p => { const box = !!p.closest('[data-box]'), all = sets(box), names = Object.keys(all);
+    p.innerHTML = `<div class="setnames" role="group" aria-label="Палітри">${names.map((n, i) => `<button type="button" data-set="${i}" aria-pressed="${!i}">${n}</button>`).join('')}</div>
+      ${names.map((n, i) => `<div class="set" data-setbox="${i}"${i ? ' hidden' : ''}>${Object.entries(all[n]).map(([c, l]) => `<button type="button" data-color="${c}" aria-label="${l}" title="${l}" style="background:${c}"></button>`).join('')}</div>`).join('')}
+      <div class="wheelrow"><div class="wheel" data-wheel><i class="dark"></i><i class="knob"></i></div><div class="wheelside"><label>Яскравість<input type="range" min="0" max="100" value="90" data-val aria-label="Яскравість"></label><label>Код кольору<input data-hex maxlength="7" placeholder="#e53935" autocomplete="off" spellcheck="false"></label></div></div>
+      <div class="picks">${window.EyeDropper ? '<button type="button" data-drop>Піпетка</button>' : ''}<label class="shot">Піпетка з фото<input type="file" accept="image/*" data-shot></label><button type="button" class="textbtn" data-reset>${box ? 'Як було' : 'Скинути все'}</button></div>
+      <div class="shotbox" hidden><p class="tip">Торкніться місця на фото, щоб узяти його колір.</p><canvas data-shotc></canvas></div>`; p.hsv = { h: 0, s: .8, v: .9 }; };
+  const toHex = ({ h, s: q, v }) => '#' + [5, 3, 1].map(n => { const k = (n + h / 60) % 6; return Math.round(255 * (v - v * q * Math.max(0, Math.min(k, 4 - k, 1)))).toString(16).padStart(2, '0'); }).join('');
+  const toHsv = c => { const [x, y, z] = [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255), v = Math.max(x, y, z), d = v - Math.min(x, y, z), h = !d ? 0 : v === x ? ((y - z) / d + 6) % 6 : v === y ? (z - x) / d + 2 : (x - y) / d + 4; return { h: h * 60, s: v ? d / v : 0, v }; };
+  const showWheel = p => { const { h, s: q, v } = p.hsv, a = h * Math.PI / 180, w = p.querySelector('[data-wheel]'); w.querySelector('.dark').style.opacity = (1 - v) * .6; const kn = w.querySelector('.knob'); kn.style.left = 50 + 50 * q * Math.sin(a) + '%'; kn.style.top = 50 - 50 * q * Math.cos(a) + '%'; kn.style.background = toHex(p.hsv);
+    const r = p.querySelector('[data-val]'); if (document.activeElement !== r) r.value = Math.round(v * 100); const x = p.querySelector('[data-hex]'); if (document.activeElement !== x) x.value = p.shown || ''; };
+  const syncWheel = (d, c) => { const p = d.querySelector('.swatches'); if (!p?.hsv) return; c = /^#[0-9a-f]{6}$/i.test(c || '') ? c.toLowerCase() : ''; p.shown = c; if (c && toHex(p.hsv) !== c) { const n = toHsv(c); if (!n.s || !n.v) n.h = p.hsv.h; p.hsv = n; p.lit = false; } showWheel(p); };
+  // Застосовує колір до виділеного тексту, поля або рамки
+  const useColor = (el, c) => { const d = el.closest('.look'); d.dataset.box ? setBox(d.dataset.box, c) : setLook(d.dataset.look, 'c', c); };
+  const colorRow = (f, label) => `<div class="look crow" data-box="${f}"><button type="button" class="pick" data-pal aria-expanded="false"><span class="dot"></span>${label}<small></small></button><div class="swatches" hidden></div></div>`;
   const setBox = (f, c) => { const b = D.v.box ||= {}; if (c) b[f] = c; else delete b[f]; preview(); };
   const choose = (k, label, opts) => `<label class="pos">${label}<select data-v="${k}">${opts.map(([v, l]) => `<option value="${v}"${(D.v[k] || '') === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>`;
   /* Поле, у якому можна оформити окремі слова. Стан кожного символу: st[i] — об’єкт стилю, al[n] — вирівнювання рядка */
@@ -68,7 +88,7 @@
   const load = k => { const t = String(D.v[k] || ''), d = D.v.rt?.[k]; if (!d) return fromMarks(t); const st = t.split('').map(() => ({})); for (const [a, z, o] of d.r || []) for (let i = a; i < z && i < st.length; i++) st[i] = { ...o }; return { text: t, st, al: [...(d.a || [])] }; };
   const pack = (st, text) => { const r = []; st.forEach((o, i) => { if (text[i] === '\n' || !Object.keys(o).length) return; const l = r[r.length - 1]; l && l[1] === i && JSON.stringify(l[2]) === JSON.stringify(o) ? l[1]++ : r.push([i, i + 1, o]); }); return r; };
   const paintRich = (el, m) => { let at = 0; const r = pack(m.st, m.text);
-    el.innerHTML = m.text.split('\n').map((l, n) => { let h = '', i = at; const z = at + l.length; for (const [a, b, o] of r) { if (a < at || b > z) continue; h += R.esc(m.text.slice(i, a)) + `<span data-s="${R.esc(JSON.stringify(o))}" style="${R.esc(R.css(o))}">${R.esc(m.text.slice(a, b))}</span>`; i = b; } h += R.esc(m.text.slice(i, z)); at = z + 1; const a = m.al[n] || ''; return `<div${a ? ` data-a="${a}" style="text-align:${a}"` : ''}>${h || '<br>'}</div>`; }).join(''); };
+    el.innerHTML = m.text.split('\n').map((l, n) => { let h = '', i = at; const z = at + l.length; for (const [a, b, o] of r) { if (a < at || b > z) continue; h += R.esc(m.text.slice(i, a)) + `<span data-s="${R.esc(JSON.stringify(o))}" style="${R.esc(R.css(o))}">${R.esc(m.text.slice(a, b))}</span>`; i = b; } h += R.esc(m.text.slice(i, z)); at = z + 1; const a = m.al[n] || ''; return `<div${a ? ` data-a="${a}" style="${alignOf(a) ? `text-align:${alignOf(a)};` : ''}${hasIn(a) && !MARK.test(l) ? 'text-indent:2.2em' : ''}"` : ''}>${h || '<br>'}</div>`; }).join(''); };
   // Читає поле: текст, стиль кожного символу й місце кожного вузла
   const readRich = el => {
     let text = ''; const st = [], al = [], from = new Map(), to = new Map(), block = n => n.nodeType === 1 && /^(DIV|P|LI|UL|OL)$/.test(n.tagName);
@@ -92,9 +112,11 @@
     if (q[0] < q[1]) sels[k] = q; else delete sels[k]; carets[k] = q[1]; return true; };
   document.addEventListener('selectionchange', () => { if (live()) { looks(); glow(); } });
   // Змінює лише виділене; повертає false, якщо нічого не виділено
-  const onSel = (k, fn) => { live(); const el = ed(k), q = sels[k]; if (!el || !q) return false; const m = readRich(el), y = el.scrollTop, focus = document.activeElement === el; keep(k); fn(m, ...q); paintRich(el, m); el.scrollTop = y;
+  const onSel = (k, fn) => { live(); const el = ed(k), q = sels[k]; if (!el || !q) return false; const m = readRich(el), y = el.scrollTop, focus = document.activeElement === el; if (!quiet) keep(k); fn(m, ...q); paintRich(el, m); el.scrollTop = y;
     if (focus) { const s = getSelection(), r = rangeOf(el, ...q); s.removeAllRanges(); s.addRange(r); } sels[k] = q; preview(); glow(); return true; };
   /* Абзаци, списки, вставлення: робота з рядками { t, st, a } */
+  // Рядок зберігає вирівнювання і, за потреби, «in» — відступ першого слова
+  const alignOf = v => (v || '').split(' ').filter(x => x && x !== 'in').join(' '), hasIn = v => (v || '').split(' ').includes('in'), withIn = (v, on) => [alignOf(v), on && 'in'].filter(Boolean).join(' ');
   const toLines = m => { let at = 0; return m.text.split('\n').map((t, n) => { const l = { t, st: m.st.slice(at, at + t.length), a: m.al[n] || '' }; at += t.length + 1; return l; }); };
   const fromLines = ls => ({ text: ls.map(l => l.t).join('\n'), st: ls.flatMap((l, n) => n ? [{}, ...l.st] : l.st), al: ls.map(l => l.a) });
   const sub = (l, a, z = l.t.length) => ({ t: l.t.slice(a, z), st: l.st.slice(a, z), a: l.a });
@@ -123,9 +145,13 @@
   const blank = a => ({ t: '', st: [], a });
   const paragraph = k => { live(); keep(k); const ls = toLines(readRich(ed(k)));
     if (!sels[k] && carets[k] !== undefined) return enter(k, true);
-    const [a, z] = picked(k, ls), mid = ls.slice(a, z + 1).filter(l => l.t.trim()).flatMap((l, n) => n ? [blank(l.a), l] : [l]);
+    const [a, z] = picked(k, ls), mid = ls.slice(a, z + 1).filter(l => l.t.trim()).map(l => ({ ...l, a: withIn(l.a, !MARK.test(l.t)) })).flatMap((l, n) => n && !(MARK.test(l.t)) ? [blank(alignOf(l.a)), l] : [l]);
     const pre = a > 0 && ls[a - 1].t.trim() ? [blank('')] : [], post = z < ls.length - 1 && ls[z + 1].t.trim() ? [blank('')] : [];
     ls.splice(a, z - a + 1, ...pre, ...mid, ...post); const s = startOf(ls, a + pre.length); commit(k, ls, [s, startOf(ls, a + pre.length + mid.length) - 1]); };
+  // Відступ першого слова: вмикає або прибирає для рядків, на яких стоїть курсор чи виділення
+  const rowsAt = (k, ls) => { const q = sels[k] || (carets[k] === undefined ? [0, Infinity] : [carets[k], carets[k]]), a = locate(ls, q[0])[0]; let [z, j] = locate(ls, Math.min(q[1], startOf(ls, ls.length) - 1)); if (j === 0 && z > a) z--; return ls.slice(a, z + 1).filter(l => l.t.trim() ? !MARK.test(l.t) : a === z); };
+  const indented = k => { const x = rowsAt(k, toLines(readRich(ed(k)))); return x.length > 0 && x.every(l => hasIn(l.a)); };
+  const indent = k => { live(); keep(k); const ls = toLines(readRich(ed(k))), x = rowsAt(k, ls), on = !x.every(l => hasIn(l.a)), q = sels[k]; for (const l of x) l.a = withIn(l.a, on); commit(k, ls, q || (carets[k] ?? [0, 0])); };
   const renumber = (ls, n) => { while (n > 0 && /^\s*\d{1,2}[.)]\s/.test(ls[n - 1].t)) n--; let i = +(ls[n]?.t.match(/^\s*(\d+)/) || [0, 1])[1]; for (; n < ls.length && /^\s*\d{1,2}[.)]\s/.test(ls[n].t); n++) ls[n] = mark(unmark(ls[n]), `${i++}. `); };
   const makeList = (k, type) => { live(); keep(k); const ls = toLines(readRich(ed(k))), had = !!sels[k]; const [a, z] = picked(k, ls); let mid = ls.slice(a, z + 1).filter(l => l.t.trim());
     if (!mid.length) mid = [blank('')];
@@ -136,10 +162,13 @@
     ls.splice(a, z - a + 1, ...mid); const s = startOf(ls, a), e = startOf(ls, a + mid.length) - 1; commit(k, ls, had ? [s, e] : e); };
   // Enter: новий абзац або наступний пункт списку; Shift+Enter: новий рядок без відступу
   const enter = (k, par) => { live(); const ls = toLines(readRich(ed(k))); let [a, z] = sels[k] || [carets[k] ?? 0, carets[k] ?? 0]; const [n1, i] = locate(ls, a), [n2, j] = locate(ls, z), L = sub(ls[n1], 0, i), Rr = sub(ls[n2], j), m = ls[n1].t.match(MARK);
-    if (m && par && i >= m[0].length) { if (!ls[n1].t.slice(m[0].length).trim()) { ls.splice(n1, n2 - n1 + 1, blank(ls[n1].a)); return commit(k, ls, startOf(ls, n1)); }
+    if (m && par && i >= m[0].length) { if (!ls[n1].t.slice(m[0].length).trim()) { ls.splice(n1, n2 - n1 + 1, blank(withIn(ls[n1].a, true))); return commit(k, ls, startOf(ls, n1)); }
       ls.splice(n1, n2 - n1 + 1, L, mark(trimL(Rr), m[1] ? `${+m[1] + 1}. ` : '- ')); if (m[1]) renumber(ls, n1); return commit(k, ls, startOf(ls, n1 + 1) + ls[n1 + 1].t.match(MARK)[0].length); }
-    const gap = par && L.t.trim() ? [blank(L.a)] : []; const next = Rr.t && /^\s/.test(Rr.t) ? sub(Rr, Rr.t.length - Rr.t.trimStart().length) : Rr;
+    if (par && !i && n1 === n2 && ls[n1].t.trim() && !m) { const pre = n1 && ls[n1 - 1].t.trim() ? [blank('')] : hasIn(ls[n1].a) ? [blank('')] : []; ls[n1].a = withIn(ls[n1].a, true); ls.splice(n1, 0, ...pre); return commit(k, ls, startOf(ls, n1 + pre.length)); }
+    if (L.t) Rr.a = alignOf(Rr.a);
+    const gap = par && L.t.trim() ? [blank(alignOf(L.a))] : []; const next = Rr.t && /^\s/.test(Rr.t) ? sub(Rr, Rr.t.length - Rr.t.trimStart().length) : Rr;
     if (gap.length && !next.t && ls[n2 + 1] && !ls[n2 + 1].t.trim() && ls[n2 + 2]) gap.length = 0;
+    if (par) next.a = withIn(next.a, !MARK.test(next.t));
     ls.splice(n1, n2 - n1 + 1, L, ...gap, next); commit(k, ls, startOf(ls, n1 + 1 + gap.length)); };
   // Скопійований текст: абзаци, списки, вирівнювання, жирність, курсив, розмір, шрифт і колір
   const pen = document.createElement('canvas').getContext('2d');
@@ -161,11 +190,12 @@
       return o; };
     const walk = (n, o, a, list, pre) => {
       if (n.nodeType === 3) { const t = n.data.replace(/\u00a0/g, ' ').replace(/[\u200b\ufeff]/g, ''); if (pre) return t.split('\n').forEach((x, i) => { if (i) { open_(a); end(); } if (x) put(x, o, a); }); const c = t.replace(/\s+/g, ' '); if (c.trim() || (cur && cur.t)) put(c, o, a); return; }
-      if (n.nodeType !== 1 || SKIP.test(n.tagName) || n.hidden || n.style?.display === 'none') return;
+      const up = a; if (n.nodeType !== 1 || SKIP.test(n.tagName) || n.hidden || n.style?.display === 'none') return;
       const raw = n.getAttribute('style') || '', tag = n.tagName;
       if (/mso-list:\s*ignore/i.test(raw)) { const d = n.textContent.match(/(\d{1,2})[.)]/); open_(a); cur = mark(cur, d ? `${d[1]}. ` : '- '); return; }
       if (tag === 'BR') { if (/Apple-interchange/.test(n.className)) return; open_(a); return end(); }
       o = styled(n, o); const al = n.style?.textAlign || n.getAttribute('align') || ''; if (/^(center|right|justify)$/.test(al)) a = al; else if (/^(left|start)$/.test(al)) a = '';
+      if (BLOCK.test(tag) && n.style?.textIndent) a = withIn(a, parseFloat(n.style.textIndent) > 0); if (/^(center|right|justify)$/.test(al) && hasIn(up)) a = withIn(a, !n.style?.textIndent || parseFloat(n.style.textIndent) > 0);
       pre = pre || tag === 'PRE' || /^pre/.test(n.style?.whiteSpace || '');
       if (!BLOCK.test(tag)) { for (const c of n.childNodes) walk(c, o, a, list, pre); if (/^T[DH]$/.test(tag) && n.nextElementSibling) put(' ', {}, a); return; }
       end();
@@ -190,11 +220,11 @@
   // Спільні властивості виділеного поверх оформлення всього поля
   const current = k => { const base = D.v.st?.[k] || {}, el = ed(k), q = sels[k]; if (!el || !q) return base; const m = readRich(el), cs = m.st.slice(...q).filter((_, i) => /\S/.test(m.text[q[0] + i])), out = { ...base };
     for (const f of ['c', 's', 'f', 'b', 'i']) { const v = new Set(cs.map(o => o[f] ?? base[f] ?? '')); out[f] = v.size === 1 ? [...v][0] : ''; }
-    const n = p => m.text.slice(0, p).split('\n').length - 1, ls = new Set(m.al.slice(n(q[0]), n(q[1] - 1) + 1).map(a => a || base.a || '')); out.a = ls.size === 1 ? [...ls][0] : ''; return out; };
+    const n = p => m.text.slice(0, p).split('\n').length - 1, ls = new Set(m.al.slice(n(q[0]), n(q[1] - 1) + 1).map(a => alignOf(a) || base.a || '')); out.a = ls.size === 1 ? [...ls][0] : ''; return out; };
   // Панель оформлення: одна й та сама для кожного текстового поля
   const bar = (k, name) => { const o = D.v.st?.[k] || {}, e = R.esc, opt = (v, l, cur) => `<option value="${v}"${String(cur || '') === v ? ' selected' : ''}>${l}</option>`;
-    return `<div class="look" data-look="${k}" role="group" aria-label="Оформлення: ${e(name)}">${RICH.includes(k) ? '<p class="scope" role="status"></p>' : ''}<div class="lookbar"><select data-st="f" aria-label="Шрифт">${opt('', 'Шрифт', o.f)}${Object.entries(R.FONTS).map(([id, f]) => opt(id, e(f[0]), o.f)).join('')}</select><select data-st="s" aria-label="Розмір">${opt('', 'Розмір', o.s)}${SIZES.map(n => opt(String(n), n, o.s)).join('')}</select><button type="button" data-tog="b" aria-label="Жирний"><b>Ж</b></button><button type="button" data-tog="i" aria-label="Курсив"><i>К</i></button>${aligns(k)}<button type="button" data-pal aria-label="Колір" aria-expanded="false"><span class="dot"></span>Колір</button>${LONG.includes(k) ? '<button type="button" data-par>¶ Абзац</button><button type="button" data-list="ul">• Список</button><button type="button" data-list="ol">1. Список</button>' : ''}${RICH.includes(k) ? `<button type="button" data-undo aria-label="Скасувати останню дію" title="Скасувати останню дію"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>` : ''}</div>
-    <div class="swatches" hidden>${Object.entries(COLORS).map(([c, n]) => `<button type="button" data-color="${c}" aria-label="${n}" title="${n}" style="background:${c}"></button>`).join('')}<label class="own">Свій колір<input type="color" data-st="c" value="${e(o.c || '#4f1716')}"></label><button type="button" class="textbtn" data-reset>Скинути все</button></div><p class="tip warn" role="status"></p></div>`; };
+    return `<div class="look" data-look="${k}" role="group" aria-label="Оформлення: ${e(name)}">${RICH.includes(k) ? '<p class="scope" role="status"></p>' : ''}<div class="lookbar"><select data-st="f" aria-label="Шрифт">${opt('', 'Шрифт', o.f)}${Object.entries(R.FONTS).map(([id, f]) => opt(id, e(f[0]), o.f)).join('')}</select><select data-st="s" aria-label="Розмір">${opt('', 'Розмір', o.s)}${SIZES.map(n => opt(String(n), n, o.s)).join('')}</select><button type="button" data-tog="b" aria-label="Жирний"><b>Ж</b></button><button type="button" data-tog="i" aria-label="Курсив"><i>К</i></button>${aligns(k)}<button type="button" data-pal aria-label="Колір" aria-expanded="false"><span class="dot"></span>Колір</button>${LONG.includes(k) ? '<button type="button" data-par>¶ Абзац</button><button type="button" data-ind title="Відступ першого слова">⇥ Відступ</button><button type="button" data-list="ul">• Список</button><button type="button" data-list="ol">1. Список</button>' : ''}${RICH.includes(k) ? `<button type="button" data-undo aria-label="Скасувати останню дію" title="Скасувати останню дію"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>` : ''}</div>
+    <div class="swatches" hidden></div><p class="tip warn" role="status"></p></div>`; };
   const targets = k => ed(k) ? [ed(k)] : k === 'cap' ? [...dlg.querySelectorAll('[data-cap]')] : k === 'link' ? [...dlg.querySelectorAll('[data-lab],#e-label')] : [$('#e-' + { category: 'cat' }[k]) || $('#e-' + k)].filter(Boolean);
   // Поле виглядає так, як текст буде на сторінці
   const preview = () => { paint(); looks(); };
@@ -206,11 +236,11 @@
     d.querySelector('.warn').textContent = [whole, ...(ed(k) ? pack(...(m => [m.st, m.text])(readRich(ed(k)))).map(x => ({ ...whole, ...x[2] })) : [])].some(q => q.c && contrast(q.c, bg) < (+q.s >= 24 ? 3 : 4.5)) ? 'Цей колір погано читається на фоні. Краще вибрати контрастніший.' : '';
     d.querySelector('.dot').style.background = o.c || (dark ? '#f5f0e8' : '#4f1716');
     d.querySelector('[data-tog=b]').setAttribute('aria-pressed', o.b === '700'); d.querySelector('[data-tog=i]').setAttribute('aria-pressed', o.i === '1');
-    d.querySelectorAll('[data-color]').forEach(b => b.setAttribute('aria-pressed', b.dataset.color === o.c)); d.querySelectorAll('[data-align]').forEach(b => b.setAttribute('aria-pressed', b.dataset.align === o.a)); });
-  const paint = () => { dlg.querySelectorAll('[data-box]').forEach(d => { const c = R.col(D.v, d.dataset.box); d.querySelector('.dot').style.background = c || 'linear-gradient(135deg,#fff 46%,#813b3d 47% 53%,#fff 54%)'; d.querySelector('small').textContent = c ? BOXC[c] || c : 'як було'; d.querySelectorAll('[data-color]').forEach(b => b.setAttribute('aria-pressed', b.dataset.color === c)); });
+    d.querySelectorAll('[data-color]').forEach(b => b.setAttribute('aria-pressed', b.dataset.color === o.c)); d.querySelectorAll('[data-align]').forEach(b => b.setAttribute('aria-pressed', b.dataset.align === o.a)); if (LONG.includes(k) && ed(k)) d.querySelector('[data-ind]').setAttribute('aria-pressed', indented(k)); syncWheel(d, o.c); });
+  const paint = () => { dlg.querySelectorAll('[data-box]').forEach(d => { const c = R.col(D.v, d.dataset.box); d.querySelector('.dot').style.background = c || 'linear-gradient(135deg,#fff 46%,#813b3d 47% 53%,#fff 54%)'; d.querySelector('small').textContent = c ? BOXC[c] || Object.assign({}, ...Object.values(SETS))[c] || c : 'як було'; syncWheel(d, c); d.querySelectorAll('[data-color]').forEach(b => b.setAttribute('aria-pressed', b.dataset.color === c)); });
     dlg.querySelectorAll('.stage').forEach(x => x.style.background = R.col(D.v, 'm') || R.col(D.v, 'bg') || '#fff'); };
   const setLook = (k, f, val) => {
-    if (onSel(k, (m, a, z) => { if (f === 'a') { const n = p => m.text.slice(0, p).split('\n').length - 1; for (let i = n(a); i <= n(z - 1); i++) m.al[i] = val; } else for (let i = a; i < z; i++) if (m.text[i] !== '\n') val ? m.st[i][f] = val : delete m.st[i][f]; })) return;
+    if (onSel(k, (m, a, z) => { if (f === 'a') { const n = p => m.text.slice(0, p).split('\n').length - 1; for (let i = n(a); i <= n(z - 1); i++) m.al[i] = withIn(val, hasIn(m.al[i])); } else for (let i = a; i < z; i++) if (m.text[i] !== '\n') val ? m.st[i][f] = val : delete m.st[i][f]; })) return;
     const st = D.v.st ||= {}, o = st[k] ||= {}; if (val) o[f] = val; else delete o[f]; if (f === 'a' && D.cats && (k === 'category' || k === 'date')) { const z = st[k === 'date' ? 'category' : 'date'] ||= {}; if (val) z.a = val; else delete z.a; } preview(); };
   // «Ж» і «К» діють на виділене, а без виділення на весь текст поля
   const toggle = (k, f) => { live(); const o = current(k), base = D.v.st?.[k] || {}, heavy = k === 'title' && !D.section;
@@ -239,7 +269,7 @@
     ${has('sub') ? input('sub', 'Підзаголовок') : ''}
     ${D.cats ? `<label for="e-cat">Категорія</label><select id="e-cat">${D.cats.map(c => `<option${c === v.category ? ' selected' : ''}>${e(c)}</option>`).join('')}</select>${bar('category', 'Категорія')}` : ''}
     ${has('date') ? input('date', D.dateLabel || 'Дата (за бажанням)') : ''}
-    ${has('text') ? area('text', D.textLabel || 'Опис', 7) + '<p class="tip">Виділіть слова або рядок, і шрифт, розмір, «Ж», «К», колір та вирівнювання змінять лише їх. Enter або «¶ Абзац» починає новий абзац, Shift+Enter переносить рядок без відступу. «Список» ділить виділене на пункти. Скопійований текст вставляється зі своїм оформленням.</p>' : ''}
+    ${has('text') ? area('text', D.textLabel || 'Опис', 7) + '<p class="tip">Виділіть слова або рядок, і шрифт, розмір, «Ж», «К», колір та вирівнювання змінять лише їх. Enter або «¶ Абзац» починає новий абзац із відступом першого слова, «⇥ Відступ» додає або прибирає сам відступ. Shift+Enter переносить рядок без відступу. «Список» ділить виділене на пункти.</p>' : ''}
     ${has('quote') ? area('quote', 'Цитата', 3) : ''}
     ${has('after') ? area('after', 'Текст під картками', 4) : ''}
     ${D.framed ? `<h3>Рамка, на якій стоїть текст</h3>${colorRow('bg', 'Колір картки')}${colorRow('line', 'Колір рамки')}` : ''}
@@ -308,34 +338,50 @@
   dlg.addEventListener('click', e => {
     const t = e.target.closest('button'); if (!t) return;
     const k = t.closest('[data-look]')?.dataset.look;
-    const f = t.closest('[data-box]')?.dataset.box;
+    const f = t.closest('[data-box]')?.dataset.box, pal = t.closest('.swatches');
+    if (t.dataset.set) { pal.querySelectorAll('[data-set]').forEach(b => b.setAttribute('aria-pressed', b === t)); return pal.querySelectorAll('[data-setbox]').forEach(b => b.hidden = b.dataset.setbox !== t.dataset.set); }
+    if ('drop' in t.dataset) return new EyeDropper().open().then(x => { const c = hex(x.sRGBHex); if (c && t.isConnected) useColor(t, c); }).catch(() => {});
     if (f && t.dataset.color) return setBox(f, t.dataset.color);
     if (f && 'reset' in t.dataset) return setBox(f, '');
-    if (t.dataset.align) return setLook(k, 'a', D.v.st?.[k]?.a === t.dataset.align ? '' : t.dataset.align);
+    if (t.dataset.align) return setLook(k, 'a', current(k).a === t.dataset.align ? '' : t.dataset.align);
     if (t.dataset.color) return setLook(k, 'c', t.dataset.color);
     if ('par' in t.dataset) return paragraph(k);
+    if ('ind' in t.dataset) return indent(k);
     if (t.dataset.list) return makeList(k, t.dataset.list);
     if ('undo' in t.dataset) return undo(k);
     if (t.dataset.tog) return toggle(k, t.dataset.tog);
-    if ('pal' in t.dataset) { const p = t.closest('.look').querySelector('.swatches'); p.hidden = !p.hidden; return t.setAttribute('aria-expanded', !p.hidden); }
+    if ('pal' in t.dataset) { const p = t.closest('.look').querySelector('.swatches'); if (!p.hsv) { picker(p); preview(); } p.hidden = !p.hidden; return t.setAttribute('aria-expanded', !p.hidden); }
     if ('reset' in t.dataset) { if (onSel(k, (m, a, z) => { for (let i = a; i < z; i++) m.st[i] = {}; const n = p => m.text.slice(0, p).split('\n').length - 1; for (let i = n(a); i <= n(z - 1); i++) m.al[i] = ''; })) return; sync(); if (D.v.rt) delete D.v.rt[k]; delete D.v.st?.[k]; return redraw(); }
     if ('close' in t.dataset) dlg.close();
     else if (t.dataset.rm) { sync(); const [k, i] = t.dataset.rm.split('|'); D.v[k].splice(+i, 1); redraw(); }
     else if ('addvideo' in t.dataset || 'addlink' in t.dataset) { const bad = takePending(); sync(); redraw(); $('#e-status').textContent = bad; }
   });
   // Кнопки панелі не знімають виділення в тексті
-  dlg.addEventListener('mousedown', e => { if (e.target.closest('.look button')) e.preventDefault(); });
+  dlg.addEventListener('mousedown', e => { if (e.target.closest('.look button,.wheel,[data-shotc]')) e.preventDefault(); });
+  // Колірне коло: можна вести пальцем або мишею
+  let drag = null;
+  const onWheel = e => { const w = drag, p = w.closest('.swatches'), b = w.getBoundingClientRect(), x = (e.clientX - b.left) / b.width * 2 - 1, y = (e.clientY - b.top) / b.height * 2 - 1; p.hsv = { h: (Math.atan2(x, -y) * 180 / Math.PI + 360) % 360, s: Math.min(1, Math.hypot(x, y)), v: p.lit ? Math.max(p.hsv.v, .05) : Math.max(p.hsv.v, .9) }; p.lit = true; paintColor(w, p); };
+  let wait = 0, quiet = false;
+  const paintColor = (el, p) => { showWheel(p); if (wait) return; wait = requestAnimationFrame(() => { wait = 0; if (!el.isConnected) return; useColor(el, toHex(p.hsv)); quiet = true; }); };
+  const calm = () => { drag = null; setTimeout(() => { quiet = false; }, 60); };
+  dlg.addEventListener('pointerdown', e => { const w = e.target.closest('.wheel'); if (w) { drag = w; w.setPointerCapture(e.pointerId); onWheel(e); return; }
+    if ('shotc' in e.target.dataset) { const c = e.target, b = c.getBoundingClientRect(), d = c.getContext('2d').getImageData(Math.min(c.width - 1, Math.max(0, Math.round((e.clientX - b.left) / b.width * c.width))), Math.min(c.height - 1, Math.max(0, Math.round((e.clientY - b.top) / b.height * c.height))), 1, 1).data; useColor(c, '#' + [d[0], d[1], d[2]].map(v => v.toString(16).padStart(2, '0')).join('')); } });
+  dlg.addEventListener('pointermove', e => { if (drag) onWheel(e); });
+  dlg.addEventListener('pointerup', calm); dlg.addEventListener('pointercancel', calm);
+  dlg.addEventListener('change', async e => { if ('val' in e.target.dataset) calm(); if (!('shot' in e.target.dataset) || !e.target.files[0]) return; const box = e.target.closest('.swatches').querySelector('.shotbox');
+    try { const b = await createImageBitmap(e.target.files[0], { imageOrientation: 'from-image' }), k = Math.min(1, 900 / Math.max(b.width, b.height)), c = box.querySelector('canvas'); c.width = Math.max(1, Math.round(b.width * k)); c.height = Math.max(1, Math.round(b.height * k)); c.getContext('2d', { willReadFrequently: true }).drawImage(b, 0, 0, c.width, c.height); box.hidden = false; box.scrollIntoView({ block: 'nearest' }); } catch { $('#e-status').textContent = 'Не вдалося прочитати це фото. Збережіть його як JPG або PNG.'; } });
   dlg.addEventListener('focusin', glow); dlg.addEventListener('focusout', () => setTimeout(glow));
   dlg.addEventListener('paste', e => { const el = e.target.closest?.('[data-rich]'); if (!el) return; e.preventDefault(); const k = el.dataset.rich, c = e.clipboardData, html = c.getData('text/html'), text = c.getData('text/plain').replace(/\r\n?/g, '\n').replace(/\u00a0/g, ' ');
     let ls = html && LONG.includes(k) ? fromHtml(html, k) : [];
-    if (!ls.length) { const m = readRich(el), s = getSelection(), p = s.rangeCount && el.contains(s.anchorNode) ? offset(m, s.anchorNode, s.anchorOffset) : 0, o = m.text[p - 1] && m.text[p - 1] !== '\n' ? m.st[p - 1] : {}; ls = (['title', 'sub'].includes(k) ? text.replace(/\s*\n\s*/g, ' ').trim() : text).split('\n').map(t => ({ t, st: t.split('').map(() => ({ ...o })), a: '' })); }
+    if (!ls.length) { const m = readRich(el), s = getSelection(), p = s.rangeCount && el.contains(s.anchorNode) ? offset(m, s.anchorNode, s.anchorOffset) : 0, o = m.text[p - 1] && m.text[p - 1] !== '\n' ? m.st[p - 1] : {}; ls = (['title', 'sub'].includes(k) ? text.replace(/\s*\n\s*/g, ' ').trim() : text).split('\n').map(x => { const t = LONG.includes(k) ? x.replace(/^(\t| {3,})\s*/, '') : x; return { t, st: t.split('').map(() => ({ ...o })), a: t !== x ? 'in' : '' }; }); }
     if (ls.length) insertLines(k, ls); });
   dlg.addEventListener('drop', e => { if (e.target.closest?.('[data-rich]')) e.preventDefault(); });
   dlg.addEventListener('beforeinput', e => { const el = e.target.closest?.('[data-rich]'); if (!el) return; if (/^format/.test(e.inputType)) { e.preventDefault(); const f = { formatBold: 'b', formatItalic: 'i' }[e.inputType]; if (f) toggle(el.dataset.rich, f); } else if (/^insert(Paragraph|LineBreak)$/.test(e.inputType)) { const k = el.dataset.rich; if (['title', 'sub'].includes(k)) return e.preventDefault(); if (LONG.includes(k) && e.cancelable) { e.preventDefault(); keep(k); enter(k, e.inputType === 'insertParagraph'); } }
+    else if (e.inputType === 'deleteContentBackward' && LONG.includes(el.dataset.rich) && e.cancelable && live() && !sels[el.dataset.rich] && (() => { const k = el.dataset.rich, ls = toLines(readRich(el)), [n, i] = locate(ls, carets[k]); if (i || !hasIn(ls[n].a)) return false; keep(k); ls[n].a = alignOf(ls[n].a); commit(k, ls, carets[k]); return true; })()) e.preventDefault();
     else if (e.inputType === 'historyUndo') { e.preventDefault(); undo(el.dataset.rich); }
     else { const k = el.dataset.rich, now = Date.now(); if (now - (el.kept || 0) > 1200 || /^delete/.test(e.inputType) && sels[k]) keep(k); el.kept = now; } });
-  dlg.addEventListener('keydown', e => { const el = e.target.closest?.('[data-rich]'); if (el && (e.ctrlKey || e.metaKey) && !e.shiftKey && e.code === 'KeyZ') { e.preventDefault(); undo(el.dataset.rich); } });
-  dlg.addEventListener('input', e => { const { st, m, v: opt } = e.target.dataset; if (opt) D.v[opt] = e.target.value; if ('own' in e.target.dataset) setBox(e.target.closest('[data-box]').dataset.box, e.target.value); if ('fit' in e.target.dataset) { const [k, i] = e.target.closest('[data-media]').dataset.media.split('|'); D.v[k][+i].fit = e.target.checked ? 'in' : ''; mock(); } if (st) setLook(e.target.closest('[data-look]').dataset.look, st, e.target.value); if (m) { const [k, i] = e.target.closest('[data-media]').dataset.media.split('|'); D.v[k][+i][m] = m === 'size' ? +e.target.value : e.target.value; mock(); } });
+  dlg.addEventListener('keydown', e => { if (e.key === 'Enter' && 'hex' in e.target.dataset) return e.preventDefault(); const el = e.target.closest?.('[data-rich]'); if (el && (e.ctrlKey || e.metaKey) && !e.shiftKey && e.code === 'KeyZ') { e.preventDefault(); undo(el.dataset.rich); } });
+  dlg.addEventListener('input', e => { const { st, m, v: opt } = e.target.dataset; if (opt) D.v[opt] = e.target.value; if ('val' in e.target.dataset) { const p = e.target.closest('.swatches'); p.hsv.v = e.target.value / 100; p.lit = true; paintColor(e.target, p); } if ('hex' in e.target.dataset) { const x = e.target.value.trim().replace(/^#?/, '#').toLowerCase(); if (/^#[0-9a-f]{6}$/.test(x)) useColor(e.target, x); } if ('fit' in e.target.dataset) { const [k, i] = e.target.closest('[data-media]').dataset.media.split('|'); D.v[k][+i].fit = e.target.checked ? 'in' : ''; mock(); } if (st) setLook(e.target.closest('[data-look]').dataset.look, st, e.target.value); if (m) { const [k, i] = e.target.closest('[data-media]').dataset.media.split('|'); D.v[k][+i][m] = m === 'size' ? +e.target.value : e.target.value; mock(); } });
   dlg.addEventListener('close', () => { D = null; });
   dlg.addEventListener('submit', async e => {
     e.preventDefault();

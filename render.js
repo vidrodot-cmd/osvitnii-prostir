@@ -40,10 +40,11 @@
     for (const [x, y, o] of list || []) { const m = Math.max(x, i), n = Math.min(y, z); if (n <= m) continue; const c = css({ ...o, a: '' }); out += esc(t.slice(i, m)) + (c ? `<span style="${esc(c)}">${esc(t.slice(m, n))}</span>` : esc(t.slice(m, n))); i = n; }
     return out + esc(t.slice(i, z));
   };
-  const lineAlign = (d, n) => css({ a: ((d.a || [])[n]) || '' });
+  // Рядок у d.a: вирівнювання і «in» — відступ першого слова, наприклад 'justify in'
+  const lineAlign = (d, n) => { const w = String((d.a || [])[n] || '').split(' '), a = css({ a: w.find(x => x !== 'in') }); return [a, w.includes('in') && 'text-indent:2.2em'].filter(Boolean).join(';'); };
   // Короткий текст (назва, підзаголовок, цитата)
   const tx = (it, k, block) => { const d = it.rt && it.rt[k], t = String(it[k] == null ? '' : it[k]); if (!d) return esc(t); let at = 0;
-    return t.split('\n').map((l, n) => { const h = runs(t, at, at + l.length, d.r), a = block && lineAlign(d, n); at += l.length + 1; return a ? `<span style="${a}">${h}</span>` : h; }).join(block ? '\n' : ' '); };
+    return t.split('\n').map((l, n) => { const h = runs(t, at, at + l.length, d.r), a = block && lineAlign({ a: d.a }, n); at += l.length + 1; return a ? `<span style="${a}">${h}</span>` : h; }).join(block ? '\n' : ' '); };
   // Довгий текст: абзаци, списки, власне вирівнювання рядків
   const full = (it, k) => {
     const t = String(it[k] == null ? '' : it[k]), d = (it.rt && it.rt[k]) || (/\*\*|__/.test(t) ? null : {}); if (!d) return rich(t);
@@ -53,7 +54,7 @@
       const m = l.match(/^\s*(?:[-•]|(\d{1,2})[.)])\s+/), a = lineAlign(d, n), z = at + l.length, type = m && (m[1] ? 'ol' : 'ul');
       if (!l.trim()) flush();
       else if (m) { if (par.length || (list.length && kind !== type)) flush(); if (!list.length) { kind = type; from = +m[1] || 1; } list.push(`<li${a ? ` style="${a}"` : ''}>${runs(t, at + m[0].length, z, d.r)}</li>`); }
-      else { if (list.length) flush(); else if (par.length && a !== pa) { flush(); tight = 1; } pa = a; par.push(runs(t, at, z, d.r)); }
+      else { if (list.length) flush(); else if (par.length && (a !== pa || /indent/.test(a))) { flush(); tight = 1; } pa = a; par.push(runs(t, at, z, d.r)); }
       at = z + 1;
     });
     flush(); return out;
