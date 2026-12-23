@@ -308,8 +308,13 @@
    {
     "id": "email",
     "title": "Електронна пошта",
-    "text": "",
-    "hint": "Адресу буде додано"
+    "text": "metod_vid@kgt.dp.ua",
+    "hint": "Адресу буде додано",
+    "photos": [],
+    "videos": [],
+    "files": [],
+    "links": [],
+    "rt": {}
    },
    {
     "id": "work",
