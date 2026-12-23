@@ -41,7 +41,7 @@
     $('#ownerbar').hidden = false;
     if (OPEN) { $('#signout').onclick = GitStore.signOut; if (sessionStorage.edit) setEdit(true); }
   };
-  const setEdit = on => { S.edit = on; if (OPEN) on ? sessionStorage.edit = '1' : delete sessionStorage.edit; document.body.classList.toggle('editing', on); $('#edittoggle').innerHTML = on ? 'Завершити редагування' : R.icon('pencil') + 'Редагувати сайт'; $('#ownerhint').textContent = on ? 'Редактор 8. Натисніть «Змінити», «Додати» або порожнє місце' : OPEN ? 'Ви увійшли як власниця' : 'Ви бачите це, бо сайт ваш'; draw(); };
+  const setEdit = on => { S.edit = on; if (OPEN) on ? sessionStorage.edit = '1' : delete sessionStorage.edit; document.body.classList.toggle('editing', on); $('#edittoggle').innerHTML = on ? 'Завершити редагування' : R.icon('pencil') + 'Редагувати сайт'; $('#ownerhint').textContent = on ? 'Редактор 9. Натисніть «Змінити», «Додати» або порожнє місце' : OPEN ? 'Ви увійшли як власниця' : 'Ви бачите це, бо сайт ваш'; draw(); };
   $('#edittoggle').onclick = () => setEdit(!S.edit);
 
   /* Форма */
@@ -56,42 +56,15 @@
   const aligns = k => R.section(D.key).type === 'chips' && !D.section ? '' : `<span class="aligns" role="group" aria-label="Вирівнювання">${Object.entries(ALIGN).filter(([a]) => a !== 'justify' || ['text', 'quote', 'after'].includes(k)).map(([a, [n, p]]) => `<button type="button" data-align="${a}" aria-label="${n}" title="${n}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${p}"/></svg></button>`).join('')}</span>`;
   // Вибір кольору картки, рамки чи поля навколо фото
   const BOXC = { ...COLORS, '#ecd6d0': 'Світло-рожевий', '#d9ddd2': 'Шавлія' };
-  // Готові палітри: по вісім відтінків
+  // Готові палітри: разом із палітрою сайту їх вісім, по 16 відтінків
   const SETS = {
-    'Веселка': 'e53935 fb8c00 fdd835 43a047 00acc1 1e88e5 5e35b1 d81b60',
-    'Неон': 'ff1744 ff6d00 ffea00 76ff03 00e676 00e5ff 2979ff d500f9',
-    'Цукерки': 'ff4f81 ff7bac ffb3d1 ffd166 8ae3d0 5bc0eb 9b5de5 f15bb5',
-    'Тропіки': 'ff5964 ffa62b ffe74c 8ac926 2ec4b6 0091ad 5f0f40 9a031e',
-    'Літо': 'ff6b6b ffa94d ffe066 a9e34b 38d9a9 4dabf7 748ffc f783ac',
-    'Мексика': 'c1121f f77f00 fcbf49 2a9d8f 006d77 7209b7 f72585 3a0ca3',
-    'Червоні': '5c0011 8b0000 b71c1c d32f2f f44336 ef5350 ff8a80 ffcdd2',
-    'Рожеві': '880e4f ad1457 d81b60 ec407a ff4081 ff80ab f8bbd0 fce4ec',
-    'Помаранчеві': '7f2a00 bf360c e64a19 ff5722 fb8c00 ffa726 ffcc80 ffe0b2',
-    'Жовті та золоті': '6b4e00 9a7000 b8860b d4a017 f2b705 ffca28 ffe57f fff4c2',
-    'Зелені': '0b3d1e 1b5e20 2e7d32 43a047 66bb6a 9ccc65 c5e1a5 e8f5e9',
-    'Смарагд і м’ята': '00332c 004d40 00796b 009688 26a69a 64d8cb a7ede3 e0f7f4',
-    'Бірюзові': '00363a 006064 00838f 00acc1 26c6da 80deea b2ebf2 e0f7fa',
-    'Сині': '071a52 0d47a1 1565c0 1e88e5 42a5f5 64b5f6 90caf9 e3f2fd',
-    'Фіолетові': '2a0a4a 4a148c 6a1b9a 8e24aa ab47bc ba68c8 ce93d8 f3e5f5',
-    'Коричневі': '2e1a12 4e342e 6d4c41 8d6e63 a47551 c19a6b ddbea9 f1e3d3',
-    'Сірі та чорний': '000000 212121 424242 616161 8d8d8d bdbdbd e0e0e0 fafafa',
-    'Захід сонця': '3d1e6d 6a0572 ab1e6f d7263d f46036 ff9f1c ffbf69 ffe8d6',
-    'Морський бриз': '03045e 023e8a 0077b6 0096c7 48cae4 90e0ef f4d58d ee6c4d',
-    'Весняний сад': '2d6a4f 52b788 b7e4c7 f9c6d7 f28fb1 d6336c ffe066 74c0fc',
-    'Осінь': '582f0e 7f4f24 9c2c13 bc3908 e36414 f6aa1c 606c38 283618',
-    'Зимовий ранок': '0b2545 13315c 134074 5c7aea 8da9c4 b8d8f8 e0ecf8 c77dff',
-    'Лаванда': '3c2a5d 5e4b8b 7e6bb4 9d8cd6 c3b1e1 e6ddf5 9caf88 f7c8e0',
-    'Ягоди': '3b0a2a 6d1a47 9b1d54 c2255c e64980 7b2cbf 4361ee ffdeeb',
-    'Кава й шоколад': '1f120c 3e2723 5d4037 7b4b2a a9744f c89f7b e6ccb2 f7ede2',
-    'Українська вишиванка': 'b80c09 e01e37 1a1a1a 005bbb 0f4c9a ffd500 f2b600 2b7a3f',
-    'Петриківський розпис': 'c1121f e85d04 ffba08 3f7d20 0f5132 1d4e89 6a0572 fff3d6',
-    'Дорогоцінне каміння': '9b111e e0115f 50c878 046307 0f52ba 082567 9966cc ffbf00',
-    'Ретро': '264653 2a9d8f 8ab17d e9c46a f4a261 e76f51 9c4a3c f1e9da',
-    'Скандинавська': '2b2d42 4a5568 8d99ae cbd5e1 edf2f4 d9ae94 a3b18a 588157',
-    'Пастель': 'ffadad ffd6a5 fdffb6 caffbf 9bf6ff a0c4ff bdb2ff ffc6ff',
-    'Пудрова ніжність': 'f8e1e7 f3c9d3 e5b3bb d8a7b1 b6838d efe7da fae8e0 b6e2d3',
-    'Ділова': '0b1f3a 1f3a5f 2f5d8a 4f81bd 7f8c8d b03a2e c9a227 ecf0f1',
-    'Космос': '0b0c2a 1b1b4b 3a0ca3 7209b7 b5179e f72585 4cc9f0 f9f871' };
+    'Яскраві': 'e53935 ff4081 d500f9 7c4dff 3d5afe 1e88e5 00b8d4 00bfa5 43a047 76ff03 c6ff00 ffea00 ffc400 ff9100 ff5722 ff1744',
+    'Теплі': '5c0011 8b0000 b71c1c d32f2f e64a19 f4511e fb8c00 ffa726 ffca28 f2b705 d4a017 b8860b a47551 c0573a ffbf69 ffe0b2',
+    'Сині та бірюзові': '071a52 0d47a1 1565c0 1976d2 42a5f5 64b5f6 90caf9 e3f2fd 00363a 006064 00838f 00acc1 26c6da 80deea b2ebf2 e0f7fa',
+    'Зелені': '0b3d1e 1b5e20 2e7d32 388e3c 66bb6a 9ccc65 c5e1a5 e8f5e9 00332c 004d40 00796b 26a69a 606c38 808000 a3b18a dfe8c9',
+    'Рожеві та фіолетові': '880e4f ad1457 d81b60 ec407a ff80ab f8bbd0 fce4ec 9b1d54 2a0a4a 4a148c 6a1b9a 8e24aa ab47bc ce93d8 c3b1e1 f3e5f5',
+    'Пастельні': 'ffadad ffcad4 ffd6a5 ffe8b8 fdffb6 e2f0cb caffbf b5ead7 9bf6ff bde0fe a0c4ff c7ceea bdb2ff e0bbe4 ffc6ff f7ede2',
+    'Темні й нейтральні': '000000 212121 424242 616161 8d8d8d bdbdbd e0e0e0 fafafa 0b1f3a 263238 455a64 90a4ae 2e1a12 4e342e 8d6e63 d7ccc8' };
   for (const n in SETS) SETS[n] = Object.fromEntries(SETS[n].split(' ').map((c, i) => ['#' + c, `${n}, ${i + 1}`]));
   const sets = box => { const own = box ? BOXC : COLORS, known = new Set([own, ...Object.values(SETS)].flatMap(Object.keys)), mine = [...new Set([...JSON.stringify(S.site).matchAll(/"(?:c|bg|line|m)":"(#[0-9a-f]{6})"/g)].map(m => m[1]))].filter(c => !known.has(c)).slice(-15);
     return { ...(mine.length ? { 'Мої кольори': Object.fromEntries(mine.map(c => [c, c])) } : {}), 'Палітра сайту': own, ...SETS }; };
