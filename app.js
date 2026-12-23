@@ -83,14 +83,13 @@
     if (e.key === 'Escape' && $('#found')) { $('#found').hidden = true; closeMenu(); }
   });
   document.addEventListener('click', async e => {
-    const t = e.target.closest('[data-photo],[data-item],[data-pdf],[data-lb],[data-filter],[data-save],#burger,#viewclose,a');
+    const t = e.target.closest('[data-photo],[data-pdf],[data-lb],[data-filter],[data-save],#burger,#viewclose,a');
     if (!e.target.closest('.searchbox') || (t && t.matches('#found a'))) { $('#found').hidden = true; }
     if (!t) { if (e.target === view) view.close(); return; }
     const d = t.dataset;
     if (t.id === 'burger') { const o = $('header').classList.toggle('open'); t.setAttribute('aria-expanded', o); }
     else if (t.id === 'viewclose') view.close();
     else if (d.photo) { const [k, id, i] = d.photo.split('|'); lightbox(k, id, +i); }
-    else if (d.item) openView(`<div class="detail">${R.detail(...d.item.split('|'))}</div>`, 'wide');
     else if (d.pdf) openPdf(d.pdf, d.name);
     else if (d.lb) slide(+d.lb);
     else if (d.filter) { S.filter[d.filter] = d.cat; draw(); [...document.querySelectorAll('[data-filter]')].find(b => b.dataset.cat === d.cat)?.focus({ preventScroll: true }); }

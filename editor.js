@@ -6,7 +6,7 @@
   const OPEN = S.mode === 'multi', MB = OPEN ? 25 : 32; // відкритий сайт на GitHub чи сторінка в Claude
   const clone = x => JSON.parse(JSON.stringify(x));
   const uid = () => 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-  const FIELDS = ['title', 'text', 'photos', 'items', 'hiddenSlots', 'touched', 'st'];
+  const FIELDS = ['title', 'sub', 'text', 'quote', 'after', 'photos', 'items', 'hiddenSlots', 'touched', 'st'];
   const doc = key => db.doc('sections/' + key.replace('/', '--'));
   const apply = docs => {
     const site = clone(SITE);
@@ -41,7 +41,7 @@
     $('#ownerbar').hidden = false;
     if (OPEN) { $('#signout').onclick = GitStore.signOut; if (sessionStorage.edit) setEdit(true); }
   };
-  const setEdit = on => { S.edit = on; if (OPEN) on ? sessionStorage.edit = '1' : delete sessionStorage.edit; document.body.classList.toggle('editing', on); $('#edittoggle').innerHTML = on ? 'Завершити редагування' : R.icon('pencil') + 'Редагувати сайт'; $('#ownerhint').textContent = on ? 'Натисніть «Змінити», «Додати» або порожнє місце' : OPEN ? 'Ви увійшли як власниця' : 'Ви бачите це, бо сайт ваш'; draw(); };
+  const setEdit = on => { S.edit = on; if (OPEN) on ? sessionStorage.edit = '1' : delete sessionStorage.edit; document.body.classList.toggle('editing', on); $('#edittoggle').innerHTML = on ? 'Завершити редагування' : R.icon('pencil') + 'Редагувати сайт'; $('#ownerhint').textContent = on ? 'Редактор 3. Натисніть «Змінити», «Додати» або порожнє місце' : OPEN ? 'Ви увійшли як власниця' : 'Ви бачите це, бо сайт ваш'; draw(); };
   $('#edittoggle').onclick = () => setEdit(!S.edit);
 
   /* Форма */
@@ -51,46 +51,74 @@
   const lum = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(c => c <= .03928 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4).reduce((a, c, i) => a + c * [.2126, .7152, .0722][i], 0);
   const contrast = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + .05) / (y + .05); };
   // Фон, на якому стоятиме текст
-  const ground = k => { const s = R.section(D.key); if (s.type === 'hero') return '#4f1716'; if (D.section) return { wine: '#4f1716', olive: '#443e26', sage: '#d9ddd2', rose: '#ecd6d0' }[s.tone] || '#f5f0e8'; if (s.type === 'chips') return '#d5ada5'; if (s.type === 'gallery' && s.tone === 'olive') return '#443e26'; return { wine: '#653448', olive: '#59522f' }[s.tone] || '#ffffff'; };
-  const look = k => { const o = D.v.st?.[k] || {}, e = R.esc, opt = (v, l, cur) => `<option value="${v}"${String(cur || '') === v ? ' selected' : ''}>${l}</option>`;
-    return `<details class="look" data-look="${k}"${D.looks?.[k] ? ' open' : ''}><summary>Колір, розмір, жирність, шрифт</summary><div class="swatches">${Object.entries(COLORS).map(([c, n]) => `<button type="button" data-color="${c}" aria-label="${n}" title="${n}" aria-pressed="${o.c === c}" style="background:${c}"></button>`).join('')}<label class="own">Свій колір<input type="color" data-st="c" value="${e(o.c || '#4f1716')}"></label></div>
-    <div class="lookrow"><label>Розмір<select data-st="s">${opt('', 'Звичайний', o.s)}${[12, 14, 16, 18, 20, 22, 24, 28, 32, 36, 40, 48, 56].map(n => opt(String(n), n, o.s)).join('')}</select></label><label>Жирність<select data-st="b">${opt('', 'Як у дизайні', o.b)}${opt('400', 'Звичайна', o.b)}${opt('700', 'Жирна', o.b)}</select></label><label>Шрифт<select data-st="f">${opt('', 'Як у дизайні', o.f)}${Object.entries(R.FONTS).map(([id, f]) => opt(id, e(f[0]), o.f)).join('')}</select></label></div>
-    <div class="sample"></div><p class="tip warn" role="status"></p><button type="button" class="textbtn" data-reset>Скинути оформлення</button></details>`; };
-  const preview = () => dlg.querySelectorAll('[data-look]').forEach(d => { const k = d.dataset.look, o = D.v.st?.[k] || {}, bg = ground(k), dark = lum(bg) < .2, big = k === 'title' && D.section, x = d.querySelector('.sample');
-    const base = (dark ? 'color:#f5f0e8' : `color:${k === 'title' ? '#4f1716' : '#493a36'}`) + (big ? ';font:400 34px/1.1 Oranienbaum,serif' : k === 'title' ? ';font-weight:650;font-size:18px' : ';font-size:16px');
-    x.style.cssText = `${base};${R.css(o)};background:${bg}`; x.textContent = ($('#e-' + k)?.value || 'Зразок тексту').replace(/\*\*/g, '').slice(0, 120);
+  const ground = k => { const s = R.section(D.key); if (s.type === 'hero') return '#4f1716'; if (k === 'link') return s.tone === 'olive' ? '#f8e3b4' : '#ffffff'; if (D.section) return { wine: '#4f1716', olive: '#443e26', sage: '#d9ddd2', rose: '#ecd6d0' }[s.tone] || '#f5f0e8'; if (s.type === 'chips') return '#d5ada5'; if (s.type === 'gallery' && s.tone === 'olive') return '#443e26'; return { wine: '#653448', olive: '#59522f' }[s.tone] || '#ffffff'; };
+  // Панель оформлення: одна й та сама для кожного текстового поля
+  const bar = (k, name) => { const o = D.v.st?.[k] || {}, e = R.esc, opt = (v, l, cur) => `<option value="${v}"${String(cur || '') === v ? ' selected' : ''}>${l}</option>`;
+    return `<div class="look" data-look="${k}" role="group" aria-label="Оформлення: ${e(name)}"><div class="lookbar"><select data-st="f" aria-label="Шрифт">${opt('', 'Шрифт', o.f)}${Object.entries(R.FONTS).map(([id, f]) => opt(id, e(f[0]), o.f)).join('')}</select><select data-st="s" aria-label="Розмір">${opt('', 'Розмір', o.s)}${[12, 14, 16, 18, 20, 22, 24, 28, 32, 36, 40, 48, 56].map(n => opt(String(n), n, o.s)).join('')}</select><button type="button" data-tog="b" aria-label="Жирний"><b>Ж</b></button><button type="button" data-tog="i" aria-label="Нахил"><i>К</i></button><button type="button" data-pal aria-label="Колір" aria-expanded="false"><span class="dot"></span>Колір</button></div>
+    <div class="swatches" hidden>${Object.entries(COLORS).map(([c, n]) => `<button type="button" data-color="${c}" aria-label="${n}" title="${n}" style="background:${c}"></button>`).join('')}<label class="own">Свій колір<input type="color" data-st="c" value="${e(o.c || '#4f1716')}"></label><button type="button" class="textbtn" data-reset>Скинути все</button></div><p class="tip warn" role="status"></p></div>`; };
+  const targets = k => k === 'cap' ? [...dlg.querySelectorAll('[data-cap]')] : k === 'link' ? [...dlg.querySelectorAll('[data-lab],#e-label')] : [$('#e-' + { category: 'cat' }[k]) || $('#e-' + k)].filter(Boolean);
+  // Поле виглядає так, як текст буде на сторінці
+  const preview = () => dlg.querySelectorAll('[data-look]').forEach(d => { const k = d.dataset.look, o = D.v.st?.[k] || {}, bg = ground(k), dark = lum(bg) < .2;
+    const base = dark ? 'color:#f5f0e8' : `color:${k === 'title' ? '#4f1716' : '#493a36'}`, strong = k === 'title' && !D.section || k === 'link';
+    for (const x of targets(k)) x.style.cssText = `${base};${strong ? 'font-weight:600;' : ''}${k === 'title' && D.section || k === 'quote' || k === 'sub' ? 'font-family:Oranienbaum,serif;font-size:24px;' : ''}${R.css(o)};background-color:${bg}`;
     d.querySelector('.warn').textContent = o.c && contrast(o.c, bg) < (+o.s >= 24 ? 3 : 4.5) ? 'Цей колір погано читається на фоні. Краще вибрати контрастніший.' : '';
+    d.querySelector('.dot').style.background = o.c || (dark ? '#f5f0e8' : '#4f1716');
+    d.querySelector('[data-tog=b]').setAttribute('aria-pressed', o.b === '700'); d.querySelector('[data-tog=i]').setAttribute('aria-pressed', o.i === '1');
     d.querySelectorAll('[data-color]').forEach(b => b.setAttribute('aria-pressed', b.dataset.color === o.c)); });
   const setLook = (k, f, val) => { const st = D.v.st ||= {}, o = st[k] ||= {}; if (val) o[f] = val; else delete o[f]; preview(); };
+  // «Ж» і «К»: якщо виділено частину опису — лише її, інакше весь текст поля
+  const toggle = (k, f) => {
+    const x = targets(k)[0], a = x?.selectionStart, z = x?.selectionEnd;
+    if (x?.tagName === 'TEXTAREA' && k !== 'quote' && a < z) { const m = f === 'b' ? '**' : '__', t = x.value, sel = t.slice(a, z), on = t.slice(a - 2, a) === m && t.slice(z, z + 2) === m;
+      x.value = on ? t.slice(0, a - 2) + sel + t.slice(z + 2) : t.slice(0, a) + m + sel + m + t.slice(z); x.focus(); x.setSelectionRange(on ? a - 2 : a + 2, on ? z - 2 : z + 2); return; }
+    const o = D.v.st?.[k] || {}; setLook(k, f, f === 'b' ? (o.b === '700' ? '400' : '700') : o.i === '1' ? '' : '1');
+  };
+  const FMT = { '': 'Як є, без обрізання', '16:9': '16:9, горизонтальне', '9:16': '9:16, вертикальне', '4:3': '4:3', '3:4': '3:4', '1:1': '1:1, квадрат' };
+  const sizeText = n => n === 100 ? 'на всю ширину' : n > 50 ? `${n}% ширини, окремим рядком` : `${n}% ширини`;
+  // Один рядок списку фото чи відео: зразок на «сторінці», формат, повзунець, підпис
+  const mediaRow = (kind, x, i) => { const e = R.esc, n = R.sizeOf(x), video = kind === 'videos', hero = R.section(D.key).type === 'hero';
+    return `<li class="mrow" data-media="${kind}|${i}">${hero ? R.img(x) : `<div class="stage"><div class="mock">${video ? `<div class="vid">${R.icon('play')}<span>${e(x.name || R.srcOf(x))}</span></div>` : R.img(x)}</div></div>
+      <label>Формат<select data-m="fmt">${Object.entries(FMT).map(([v, l]) => `<option value="${v}"${(x.fmt || '') === v ? ' selected' : ''}>${video && !v ? 'Автоматично' : l}</option>`).join('')}</select></label>
+      <label>Розмір на комп’ютері: <output>${sizeText(n)}</output><input type="range" data-m="size" min="25" max="100" step="5" value="${n}"></label>`}
+      ${D.one ? '' : `<input data-cap value="${e(x.caption)}" placeholder="Підпис до ${video ? 'відео' : 'фото'}" aria-label="Підпис">`}
+      <button type="button" class="textbtn" data-rm="${kind}|${i}">Прибрати ${video ? 'відео' : 'фото'}</button></li>`; };
+  const mock = () => dlg.querySelectorAll('[data-media]').forEach(li => { const [k, i] = li.dataset.media.split('|'), x = D.v[k][+i], m = li.querySelector('.mock'); if (!m) return;
+    const q = R.ratioOf(x, k === 'videos') || (k === 'videos' ? 16 / 9 : 0); m.style.width = R.sizeOf(x) + '%'; m.style.aspectRatio = R.RATIO[x.fmt] || (k === 'videos' ? q : 'auto'); li.querySelector('output').textContent = sizeText(R.sizeOf(x)); });
   const form = () => {
     const v = D.v, e = R.esc;
+    const input = (k, label, id = k) => `<label for="e-${id}">${e(label)}</label><input id="e-${id}" value="${e(v[k])}">${bar(k, label)}`;
+    const area = (k, label, rows) => `<label for="e-${k}">${e(label)}</label><textarea id="e-${k}" rows="${rows}">${e(v[k])}</textarea>${bar(k, label)}`;
     dlg.innerHTML = `<form method="dialog" id="edform"><header><h2>${e(D.head)}</h2><button type="button" data-close aria-label="Закрити">${R.icon('x')}</button></header><div class="edbody">
-    ${has('title') ? `<label for="e-title">${e(D.titleLabel || 'Назва')}</label><input id="e-title" value="${e(v.title)}">${look('title')}` : ''}
-    ${D.cats ? `<label for="e-cat">Категорія</label><select id="e-cat">${D.cats.map(c => `<option${c === v.category ? ' selected' : ''}>${e(c)}</option>`).join('')}</select>` : ''}
-    ${has('date') ? `<label for="e-date">${e(D.dateLabel || 'Дата (за бажанням)')}</label><input id="e-date" value="${e(v.date)}">` : ''}
-    ${has('text') ? `<label for="e-text">${e(D.textLabel || 'Опис')}</label><textarea id="e-text" rows="7">${e(v.text)}</textarea><p class="tip">Порожній рядок починає новий абзац. Рядок із «- » на початку стає пунктом списку. Щоб виділити жирним лише слово, поставте навколо нього по дві зірочки: **слово**.</p>${look('text')}` : ''}
-    ${has('photos') ? `<h3>${D.one ? 'Фото розділу' : 'Фотографії'}</h3><ul class="edlist">${v.photos.map((p, i) => row('photos', i, `${R.img(p)}<input data-cap="${i}" value="${e(p.caption)}" placeholder="Підпис до фото" aria-label="Підпис до фото ${i + 1}">`)).join('')}</ul><label class="btn ghost up">${R.icon('image')}${D.one && v.photos.length ? 'Замінити фото' : D.one ? 'Вибрати фото' : 'Додати фото'}<input type="file" id="u-photos" accept="image/*"${D.one ? '' : ' multiple'}></label>` : ''}
-    ${has('videos') ? `<h3>Відео</h3><ul class="edlist">${v.videos.map((x, i) => row('videos', i, `<span>${R.icon('play')} ${e(typeof x === 'string' ? x : x.name)}</span>`)).join('')}</ul><div class="addrow"><input id="e-video" placeholder="Посилання на YouTube чи інше відео" aria-label="Посилання на відео" inputmode="url"><button type="button" class="btn ghost" data-addvideo>Додати</button></div><label class="btn ghost up">${R.icon('play')}Завантажити відео з пристрою<input type="file" id="u-videos" accept="video/*"></label><p class="tip">З пристрою можна додати відео до ${MB} МБ. Довші краще розмістити на YouTube і вставити посилання.</p>` : ''}
+    ${has('title') ? input('title', D.titleLabel || 'Назва') : ''}
+    ${has('sub') ? input('sub', 'Підзаголовок') : ''}
+    ${D.cats ? `<label for="e-cat">Категорія</label><select id="e-cat">${D.cats.map(c => `<option${c === v.category ? ' selected' : ''}>${e(c)}</option>`).join('')}</select>${bar('category', 'Категорія')}` : ''}
+    ${has('date') ? input('date', D.dateLabel || 'Дата (за бажанням)') : ''}
+    ${has('text') ? area('text', D.textLabel || 'Опис', 7) + '<p class="tip">Щоб змінити лише кілька слів, виділіть їх і натисніть «Ж» або «К». Порожній рядок починає новий абзац, а «- » на початку рядка робить пункт списку.</p>' : ''}
+    ${has('quote') ? area('quote', 'Цитата', 3) : ''}
+    ${has('after') ? area('after', 'Текст під картками', 4) : ''}
+    ${has('photos') ? `<h3>${D.one ? 'Фото розділу' : 'Фотографії'}</h3><ul class="edlist">${v.photos.map((p, i) => mediaRow('photos', p, i)).join('')}</ul><label class="btn ghost up">${R.icon('image')}${D.one && v.photos.length ? 'Замінити фото' : D.one ? 'Вибрати фото' : 'Додати фото'}<input type="file" id="u-photos" accept="image/*"${D.one ? '' : ' multiple'}></label>${D.one ? '' : '<p class="tip">На комп’ютері в рядку буде не більше двох фото або відео, на телефоні одне на всю ширину.</p>'}` : ''}
+    ${has('videos') ? `<h3>Відео</h3><ul class="edlist">${v.videos.map((x, i) => mediaRow('videos', x, i)).join('')}</ul><div class="addrow"><input id="e-video" placeholder="Посилання на YouTube чи інше відео" aria-label="Посилання на відео" inputmode="url"><button type="button" class="btn ghost" data-addvideo>Додати</button></div><label class="btn ghost up">${R.icon('play')}Завантажити відео з пристрою<input type="file" id="u-videos" accept="video/*"></label><p class="tip">З пристрою можна додати відео до ${MB} МБ. Довші краще розмістити на YouTube і вставити посилання.</p>` : ''}
+    ${!D.one && has('photos') && (v.photos.length || v.videos.length) ? `<h3>Оформлення підписів до фото й відео</h3>${bar('cap', 'Підписи')}` : ''}
     ${has('files') ? `<h3>Документи</h3><ul class="edlist">${v.files.map((x, i) => row('files', i, `<span>${R.icon('file-text')} ${e(x.name)}</span>`)).join('')}</ul><label class="btn ghost up">${R.icon('file-text')}${OPEN ? 'Додати документ' : 'Додати PDF'}<input type="file" id="u-files" accept=".pdf${OPEN ? ',.doc,.docx,.ppt,.pptx,.xls,.xlsx' : ''}" multiple></label><p class="tip">${OPEN ? 'PDF, Word, PowerPoint або Excel до 25 МБ.' : 'Word і PowerPoint поки додавайте посиланням на Google Drive нижче.'}</p>` : ''}
-    ${has('links') ? `<h3>Посилання</h3><ul class="edlist">${v.links.map((x, i) => row('links', i, `<span>${R.icon('external-link')} ${e(x.label || x.url)}</span>`)).join('')}</ul><div class="addrow"><input id="e-url" placeholder="https://…" aria-label="Адреса посилання" inputmode="url"><input id="e-label" placeholder="Напис на кнопці" aria-label="Напис на кнопці"><button type="button" class="btn ghost" data-addlink>Додати</button></div>` : ''}
+    ${has('links') ? `<h3>Посилання</h3><ul class="edlist">${v.links.map((x, i) => row('links', i, `<div class="lnk"><small>${e(x.url)}</small><input data-lab="${i}" value="${e(x.label)}" placeholder="Напис на кнопці" aria-label="Напис на кнопці"></div>`)).join('')}</ul><div class="addrow"><input id="e-url" placeholder="https://…" aria-label="Адреса посилання" inputmode="url"><input id="e-label" placeholder="Напис на кнопці" aria-label="Напис на кнопці"><button type="button" class="btn ghost" data-addlink>Додати</button></div>${bar('link', 'Написи на кнопках')}` : ''}
     </div><footer><p id="e-status" role="status"></p><button type="button" class="btn ghost" data-close>Скасувати</button><button type="submit" class="btn">Зберегти</button></footer></form>`;
-    preview();
+    preview(); mock();
   };
-  const sync = () => { const v = D.v, g = id => $('#' + id); if (g('e-title')) v.title = g('e-title').value.trim(); if (g('e-text')) v.text = g('e-text').value.trim(); if (g('e-date')) v.date = g('e-date').value.trim(); if (g('e-cat')) v.category = g('e-cat').value; dlg.querySelectorAll('[data-cap]').forEach(i => v.photos[+i.dataset.cap].caption = i.value.trim()); D.pend = ['e-video', 'e-url', 'e-label'].map(i => g(i)?.value || ''); };
+  const sync = () => { const v = D.v, g = id => $('#' + id); if (g('e-title')) v.title = g('e-title').value.trim(); for (const k of ['text', 'date', 'sub', 'quote', 'after']) if (g('e-' + k)) v[k] = g('e-' + k).value.trim(); if (g('e-cat')) v.category = g('e-cat').value; dlg.querySelectorAll('[data-cap]').forEach(i => { const [k, n] = i.closest('[data-media]').dataset.media.split('|'); v[k][+n].caption = i.value.trim(); }); dlg.querySelectorAll('[data-lab]').forEach(i => v.links[+i.dataset.lab].label = i.value.trim()); D.pend = ['e-video', 'e-url', 'e-label'].map(i => g(i)?.value || ''); };
   const redraw = () => { const y = $('.edbody')?.scrollTop || 0; form(); $('.edbody').scrollTop = y; ['e-video', 'e-url', 'e-label'].forEach((id, i) => { if ($('#' + id) && D.pend) $('#' + id).value = D.pend[i]; }); };
-  const open = d => { D = d; for (const f of ['photos', 'videos', 'files', 'links']) D.v[f] ||= []; form(); if (!dlg.open) dlg.showModal(); };
+  const open = d => { D = d; for (const f of ['photos', 'videos', 'files', 'links']) D.v[f] ||= []; D.v.videos = D.v.videos.map(x => typeof x === 'string' ? { src: x } : x); form(); if (!dlg.open) dlg.showModal(); };
 
   const editItem = (key, it, isNew) => {
     const s = R.section(key), all = ['title', 'date', 'text', 'photos', 'videos', 'files', 'links'];
     const disc = s.type === 'catalog' && !it.parent, contact = s.type === 'contacts';
     open({ key, isNew, v: clone(it), head: contact ? it.title : isNew ? 'Новий матеріал' : 'Змінити матеріал', cats: disc ? null : s.cats,
-      fields: contact ? ['text'] : s.type === 'chips' ? ['title'] : s.type === 'reviews' ? ['text', 'title', 'date', 'photos'] : disc ? ['title', 'text', 'links'] : all,
+      fields: contact ? ['title', 'text'] : s.type === 'chips' ? ['title'] : s.type === 'reviews' ? ['text', 'title', 'date', 'photos'] : disc ? ['title', 'text', 'links'] : all,
       titleLabel: disc || s.type === 'chips' ? 'Назва дисципліни' : s.type === 'reviews' ? 'Ім’я автора (за згодою)' : 'Назва',
       dateLabel: s.type === 'timeline' ? 'Рік або період' : s.type === 'reviews' ? 'Курс або група (за бажанням)' : '',
       textLabel: contact ? it.title : s.type === 'reviews' ? 'Текст відгуку' : 'Опис' });
   };
   const editTile = (key, id) => { const o = (R.section(key).items || []).find(x => x.id === id); open({ key, head: 'Картка розділу', v: { id, text: '', ...clone(o || {}), title: o?.title || R.page(id).name }, fields: ['title', 'text'], textLabel: 'Короткий опис (за бажанням)' }); };
-  const editSection = key => { const s = R.section(key); open({ key, section: 1, one: 1, head: s.title, titleLabel: 'Заголовок', v: { title: s.title, text: s.text || '', st: clone(s.st || {}), photos: clone(s.photos || []) }, fields: ['tiles', 'news', 'chips', 'contacts'].includes(s.type) ? ['title'] : ['hero', 'split', 'timeline'].includes(s.type) ? ['title', 'text', 'photos'] : ['title', 'text'], textLabel: 'Текст розділу' }); };
+  const editSection = key => { const s = R.section(key); open({ key, section: 1, one: 1, head: s.title, titleLabel: 'Заголовок', v: { title: s.title, sub: s.sub, quote: s.quote, after: s.after, text: s.text || '', st: clone(s.st || {}), photos: clone(s.photos || []) }, fields: ['tiles', 'news', 'chips', 'contacts'].includes(s.type) ? ['title'] : ['title', 'text', ...['sub', 'quote', 'after'].filter(k => k in s), ...(['hero', 'split', 'timeline'].includes(s.type) ? ['photos'] : [])], textLabel: 'Текст розділу' }); };
 
   // Зменшує фото з телефона до розумного розміру
   const shrink = async f => {
@@ -99,7 +127,7 @@
     const k = Math.min(1, 1800 / Math.max(b.width, b.height)), c = document.createElement('canvas');
     c.width = Math.round(b.width * k); c.height = Math.round(b.height * k);
     const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(b, 0, 0, c.width, c.height);
-    return new Promise(ok => c.toBlob(ok, 'image/jpeg', .86));
+    const blob = await new Promise(ok => c.toBlob(ok, 'image/jpeg', .86)); return Object.assign(blob, { w: c.width, h: c.height });
   };
   dlg.addEventListener('change', async e => {
     const m = e.target.id.match(/^u-(\w+)$/); if (!m) return;
@@ -109,10 +137,10 @@
       if (st()) st().textContent = `Завантажую ${i + 1} з ${files.length}…`;
       try {
         if (kind !== 'photos' && f.size > MB * 1048576) throw { own: 1, message: `«${f.name}» більший за ${MB} МБ. ${kind === 'videos' ? 'Розмістіть його на YouTube і вставте посилання.' : 'Додайте його посиланням на Google Drive.'}` };
-        const r = await assets.upload(kind === 'photos' ? await shrink(f) : f, f.name), src = OPEN ? r.url : '/_blob/' + r.id;
+        const data = kind === 'photos' ? await shrink(f) : f, r = await assets.upload(data, f.name), src = OPEN ? r.url : '/_blob/' + r.id;
         if (D !== mine) { assets.delete(OPEN ? src : r.id).catch(() => {}); continue; }
         sync();
-        if (kind === 'photos') { if (D.one) D.v.photos = []; D.v.photos.push({ src, caption: '' }); } else D.v[kind].push({ src, name: f.name });
+        if (kind === 'photos') { if (D.one) D.v.photos = []; D.v.photos.push({ src, caption: '', ...(data.w ? { w: data.w, h: data.h } : {}), ...(D.one ? {} : { size: 50 }) }); } else D.v[kind].push({ src, name: f.name });
       } catch (x) { err = x?.message || 'Не вдалося завантажити файл.'; }
     }
     busy--;
@@ -121,7 +149,7 @@
   const https = u => { u = u.trim(); if (u && !/^\w+:/.test(u)) u = 'https://' + u; u = u.replace(/^http:/, 'https:'); return R.url(u) && /^https:/.test(u) ? u : ''; };
   const takePending = () => {
     const g = id => $('#' + id)?.value.trim() || ''; let bad = '';
-    if (g('e-video')) { const u = https(g('e-video')); u ? D.v.videos.push(u) : bad = 'Перевірте посилання на відео.'; if (u) $('#e-video').value = ''; }
+    if (g('e-video')) { const u = https(g('e-video')); u ? D.v.videos.push({ src: u, size: 50 }) : bad = 'Перевірте посилання на відео.'; if (u) $('#e-video').value = ''; }
     if (g('e-url')) { const u = https(g('e-url')); u ? D.v.links.push({ url: u, label: g('e-label') }) : bad = 'Перевірте адресу посилання.'; if (u) $('#e-url').value = $('#e-label').value = ''; }
     return bad;
   };
@@ -129,13 +157,14 @@
     const t = e.target.closest('button'); if (!t) return;
     const k = t.closest('[data-look]')?.dataset.look;
     if (t.dataset.color) return setLook(k, 'c', t.dataset.color);
+    if (t.dataset.tog) return toggle(k, t.dataset.tog);
+    if ('pal' in t.dataset) { const p = t.closest('.look').querySelector('.swatches'); p.hidden = !p.hidden; return t.setAttribute('aria-expanded', !p.hidden); }
     if ('reset' in t.dataset) { sync(); delete D.v.st?.[k]; return redraw(); }
     if ('close' in t.dataset) dlg.close();
     else if (t.dataset.rm) { sync(); const [k, i] = t.dataset.rm.split('|'); D.v[k].splice(+i, 1); redraw(); }
     else if ('addvideo' in t.dataset || 'addlink' in t.dataset) { const bad = takePending(); sync(); redraw(); $('#e-status').textContent = bad; }
   });
-  dlg.addEventListener('input', e => { const f = e.target.dataset.st; if (f) setLook(e.target.closest('[data-look]').dataset.look, f, e.target.value); else if (/^e-(title|text)$/.test(e.target.id)) preview(); });
-  dlg.addEventListener('toggle', e => { if (D && e.target.dataset.look) (D.looks ||= {})[e.target.dataset.look] = e.target.open; }, true);
+  dlg.addEventListener('input', e => { const { st, m } = e.target.dataset; if (st) setLook(e.target.closest('[data-look]').dataset.look, st, e.target.value); if (m) { const [k, i] = e.target.closest('[data-media]').dataset.media.split('|'); D.v[k][+i][m] = m === 'size' ? +e.target.value : e.target.value; mock(); } });
   dlg.addEventListener('close', () => { D = null; });
   dlg.addEventListener('submit', async e => {
     e.preventDefault();
@@ -148,7 +177,7 @@
     st.textContent = 'Зберігаю…'; const b = e.submitter || dlg.querySelector('[type=submit]'); b.disabled = true;
     try {
       await change(key, s => {
-        if (section) { if (v.title) s.title = v.title; s.st = v.st; s.text = v.text; if (['hero', 'split', 'timeline'].includes(type)) s.photos = v.photos; s.touched = true; return; }
+        if (section) { if (v.title) s.title = v.title; s.st = v.st; for (const k of D.fields) if (['text', 'sub', 'quote', 'after'].includes(k)) s[k] = v[k]; if (['hero', 'split', 'timeline'].includes(type)) s.photos = v.photos; s.touched = true; return; }
         const i = s.items.findIndex(x => x.id === v.id);
         i >= 0 ? s.items[i] = v : s.items.push(Object.assign(v, { added: Date.now() }));
       });
