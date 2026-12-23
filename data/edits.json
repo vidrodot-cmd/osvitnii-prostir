@@ -115,8 +115,8 @@
      },
      "text": {
       "c": "#4f1716",
-      "a": "justify",
-      "b": "700"
+      "b": "700",
+      "a": "justify"
      },
      "title": {
       "a": "center",
