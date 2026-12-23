@@ -31,13 +31,22 @@
     if (o.b === '400' || o.b === '700') out.push('font-weight:' + o.b);
     if (o.i === '1') out.push('font-style:italic');
     if (f) out.push('font-family:' + f[1]);
+    if (/^(left|center|right|justify)$/.test(o.a || '')) out.push('text-align:' + o.a);
     return out.join(';');
   };
   const sty = (it, k) => { const c = css(it.st && it.st[k]); return c ? ` style="${esc(c)}"` : ''; };
   const body = it => { const c = sty(it, 'text'), t = rich(it.text); return c && t ? `<div${c}>${t}</div>` : t; };
   // Текст із власним оформленням; k — ключ поля в st
-  const span = (it, k, v) => { const c = sty(it, k); return c ? `<span${c}>${esc(v)}</span>` : esc(v); };
-  const metaLine = it => { const m = [['category', it.category], ['date', it.date]].filter(x => x[1]).map(x => span(it, ...x)).join(' · '); return m ? `<p class="meta">${m}</p>` : ''; };
+  const span = (it, k, v) => { const c = css({ ...(it.st && it.st[k]), a: '' }); return c ? `<span style="${esc(c)}">${esc(v)}</span>` : esc(v); };
+  const metaLine = it => { const m = [['category', it.category], ['date', it.date]].filter(x => x[1]).map(x => span(it, ...x)).join(' · '); const a = css({ a: ((it.st || {}).category || {}).a || ((it.st || {}).date || {}).a }); return m ? `<p class="meta"${a ? ` style="${a}"` : ''}>${m}</p>` : ''; };
+  /* Кольори, які вибирає власниця: box = { bg: картка під текстом, line: рамка, m: поле навколо фото } */
+  const HEX = /^#[0-9a-f]{6}$/i;
+  const lum = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(c => c <= .03928 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4).reduce((a, c, i) => a + c * [.2126, .7152, .0722][i], 0);
+  const isDark = h => lum(h) < .22;
+  const col = (it, k) => { const c = it && it.box && it.box[k]; return HEX.test(c || '') ? c : ''; };
+  const boxCls = it => (col(it, 'bg') ? ` bgd ${isDark(col(it, 'bg')) ? 'ondark' : 'onlight'}` : '') + (col(it, 'line') ? ' brd' : '');
+  const boxSty = it => { const b = col(it, 'bg'), l = col(it, 'line'); return b || l ? ` style="${b ? `--bg:${b};` : ''}${l ? `--bl:${l}` : ''}"` : ''; };
+  const beside = it => it.pos === 'left' || it.pos === 'right';
   const isPdf = f => /\.pdf$/i.test(f.name || f.src || '');
 
   const go = (p, label, s) => `<a class="btn" href="${link(p, s)}">${esc(label)}${icon('chevron-right')}</a>`;
@@ -59,7 +68,7 @@
       ? `<button class="btn" data-pdf="${url(x.src)}" data-name="${esc(x.name)}">${icon('file-text')}Переглянути ${esc(x.name)}</button><a class="btn ghost" href="${url(x.src)}" download="${esc(x.name)}" data-save="${esc(x.name)}">${icon('download')}Завантажити</a>`
       : `<a class="btn" href="${url(x.src)}" download="${esc(x.name)}" data-save="${esc(x.name)}">${icon('download')}Завантажити ${esc(x.name)}</a>`).join('');
     const l = (it.links || []).filter(x => url(x.url)).map(x => `<a class="btn ghost" href="${url(x.url)}" target="_blank" rel="noopener">${span(it, 'link', linkLabel(x))}${icon('external-link')}</a>`).join('');
-    return f || l ? `<div class="btns">${f}${l}</div>` : '';
+    const a = ((it.st || {}).link || {}).a, j = { center: 'center', right: 'flex-end' }[a]; return f || l ? `<div class="btns"${j ? ` style="justify-content:${j}"` : ''}>${f}${l}</div>` : '';
   };
   /* Фото й відео на сторінці. size — ширина у відсотках рядка, fmt — формат (порожньо: без обрізання) */
   const RATIO = { '16:9': 16 / 9, '9:16': 9 / 16, '4:3': 4 / 3, '3:4': 3 / 4, '1:1': 1 };
@@ -70,17 +79,25 @@
   const fig = (key, it, m, k = 1) => {
     const { x, i, video } = m, q = ratioOf(x, video), fixed = video ? q : RATIO[x.fmt];
     const inner = video ? embed(x) : key ? `<button class="zoom" data-photo="${esc(key)}|${esc(it.id)}|${i}" aria-label="Збільшити фото${x.caption ? ': ' + esc(x.caption) : ''}">${img(x)}</button>` : img(x);
-    return inner && `<figure class="m${fixed ? ' fixed' : ''}" style="--w:${Math.min(100, sizeOf(x) * k)};--r:${(q || 9).toFixed(4)}">${inner}${x.caption ? `<figcaption${sty(it, 'cap')}>${esc(x.caption)}</figcaption>` : ''}</figure>`;
+    return inner && `<figure class="m${fixed ? ' fixed' : ''}${fixed && x.fit === 'in' ? ' fit' : ''}${x.caption && /^(top|left|right)$/.test(it.capPos || '') ? ' cap-' + it.capPos : ''}" style="--w:${Math.min(100, sizeOf(x) * k)};--r:${(q || 9).toFixed(4)}">${inner}${x.caption ? `<figcaption${sty(it, 'cap')}>${esc(x.caption)}</figcaption>` : ''}</figure>`;
   };
   // У картці на пів рядка фото займає її ширину, тому відсотки подвоюються
   const gallery = (key, it, half) => {
     const all = medias(it), k = half && !isWide(it) ? 2 : 1, rows = [];
-    for (const m of all) { const last = rows[rows.length - 1]; if (last && last.length < 2 && sizeOf(last[0].x) + sizeOf(m.x) <= 100) last.push(m); else rows.push([m]); }
-    return rows.map(q => `<div class="media">${q.map(m => fig(key, it, m, k)).join('')}</div>`).join('');
+    for (const m of all) { const last = rows[rows.length - 1]; if (last && !beside(it) && last.length < 2 && sizeOf(last[0].x) + sizeOf(m.x) <= 100) last.push(m); else rows.push([m]); }
+    return field(it, rows.map(q => `<div class="media">${q.map(m => fig(key, it, beside(it) ? { ...m, x: { ...m.x, size: 100 } } : m, k)).join('')}</div>`).join(''));
   };
-  const isWide = it => { const m = medias(it); return m.length > 1 || m.some(q => sizeOf(q.x) > 50); };
+  // Поле навколо фото з вибраним кольором
+  const field = (it, html) => { const c = col(it, 'm'); return html && c ? `<div class="mb ${isDark(c) ? 'ondark' : 'onlight'}" style="--bg:${c}">${html}</div>` : html; };
+  // Розташування тексту відносно фото: pos = top | bottom | left | right, порожньо — звичайне для цього розділу
+  const lay = (key, it, half, text, first) => {
+    const g = gallery(key, it, half);
+    if (!g) return text;
+    if (beside(it)) return `<div class="beside ${it.pos}" style="--w:${Math.min(70, Math.max(30, ...medias(it).map(m => sizeOf(m.x))))}%"><div class="btext">${text}</div><div class="bmedia">${g}</div></div>`;
+    return (it.pos ? it.pos === 'bottom' : first) ? g + text : text + g;
+  };
+  const isWide = it => { const m = medias(it); return m.length && beside(it) || m.length > 1 || m.some(q => sizeOf(q.x) > 50); };
   const mcls = it => medias(it).length ? isWide(it) ? ' mcard wide' : ' mcard' : '';
-  const media = (key, it, half) => gallery(key, it, half) + buttons(it);
 
   /* Кнопки редагування: видно лише власниці в режимі редагування */
   const itemTools = (key, it) => S.edit ? `<div class="tools"><button data-ed="edit" data-key="${key}" data-id="${esc(it.id)}">${icon('pencil')}Змінити</button><button data-ed="up" data-key="${key}" data-id="${esc(it.id)}" aria-label="Перемістити вище">${icon('arrow-up')}</button><button data-ed="down" data-key="${key}" data-id="${esc(it.id)}" aria-label="Перемістити нижче">${icon('arrow-down')}</button><button data-ed="del" data-key="${key}" data-id="${esc(it.id)}">${icon('trash-2')}Видалити</button></div>` : '';
@@ -98,37 +115,37 @@
     ? `<div class="slot ${cls}"><button class="fill" data-ed="slot" data-key="${key}" data-slot="${x.i}">${icon('plus')}<span>${esc(x.label)}</span><small>Натисніть, щоб заповнити</small></button><button class="hide" data-ed="hideslot" data-key="${key}" data-slot="${x.i}" aria-label="Прибрати це місце">${icon('x')}</button></div>`
     : `<div class="slot ${cls}">${icon(slotIcon[s.type] || 'pen-line')}<span>${esc(x.label)}</span><small>Матеріал буде додано</small></div>`).join('');
 
-  const card = (key, it) => `<article class="card${mcls(it)}">${it.title ? `<h3${sty(it, 'title')}>${esc(it.title)}</h3>` : ''}${body(it)}${media(key, it, 1)}${itemTools(key, it)}</article>`;
-  const eventCard = (key, it) => `<article class="card event${mcls(it)}">${gallery(key, it, 1)}${metaLine(it)}<h3${sty(it, 'title')}>${esc(it.title)}</h3>${body(it)}${buttons(it)}${itemTools(key, it)}</article>`;
+  const card = (key, it) => `<article class="card${mcls(it)}${boxCls(it)}"${boxSty(it)}>${lay(key, it, 1, `${it.title ? `<h3${sty(it, 'title')}>${esc(it.title)}</h3>` : ''}${body(it)}`)}${buttons(it)}${itemTools(key, it)}</article>`;
+  const eventCard = (key, it) => `<article class="card event${mcls(it)}${boxCls(it)}"${boxSty(it)}>${lay(key, it, 1, `${metaLine(it)}<h3${sty(it, 'title')}>${esc(it.title)}</h3>${body(it)}`, 1)}${buttons(it)}${itemTools(key, it)}</article>`;
   const head = s => (s.h1 ? `<h1${sty(s, 'title')}>${esc(s.title)}</h1>` : `<h2${sty(s, 'title')}>${esc(s.title)}</h2>`);
   const quote = s => s.quote ? `<blockquote${sty(s, 'quote')}>${esc(s.quote)}</blockquote>` : '';
-  const intro = s => s.text ? `<div class="lead">${body(s)}</div>` : '';
+  const intro = s => s.text ? `<div class="lead${boxCls(s)}"${boxSty(s)}>${body(s)}</div>` : '';
 
   const T = {
-    hero: (s, key) => { const ph = (s.photos || [])[0]; return `<div class="wrap herogrid"><div class="herotext">${s.home ? '' : crumb()}<h1${s.home ? ' class="caps"' : ''}${sty(s, 'title')}>${esc(s.title)}</h1><p class="owner${s.home ? ' caps' : ''}"${sty(s, 'sub')}>${esc(s.sub)}</p><div class="herobody">${body(s)}</div>${s.hint && (!s.touched) ? `<p class="hint">${esc(s.hint)}</p>` : ''}${s.cta ? go(...s.cta) : ''}${secTools(key, s)}</div><div class="arch">${ph ? img(ph) : slotBox('Місце для портретного фото')}</div></div>`; },
-    tiles: (s, key) => `<nav class="tiles" aria-label="Основні розділи">${S.site.pages.slice(1).map(p => { const o = (s.items || []).find(x => x.id === p.id) || {}, a = `<a href="${link(p.id)}">${icon(p.icon)}<span${sty(o, 'title')}>${esc(o.title || p.name)}</span>${o.text ? `<small${sty(o, 'text')}>${esc(o.text)}</small>` : ''}</a>`; return S.edit ? `<div class="tile">${a}<div class="tools"><button data-ed="edit" data-key="${key}" data-id="${p.id}">${icon('pencil')}Змінити</button></div></div>` : a; }).join('')}</nav>`,
+    hero: (s, key) => { const ph = (s.photos || [])[0]; return `<div class="wrap herogrid${s.side === 'right' ? ' swap' : ''}"><div class="herotext">${s.home ? '' : crumb()}<h1${s.home ? ' class="caps"' : ''}${sty(s, 'title')}>${esc(s.title)}</h1><p class="owner${s.home ? ' caps' : ''}"${sty(s, 'sub')}>${esc(s.sub)}</p><div class="herobody${boxCls(s)}"${boxSty(s)}>${body(s)}</div>${s.hint && (!s.touched) ? `<p class="hint">${esc(s.hint)}</p>` : ''}${s.cta ? go(...s.cta) : ''}${secTools(key, s)}</div><div class="arch"${col(s, 'm') ? ` style="--arch:${col(s, 'm')}"` : ''}>${ph ? img(ph) : slotBox('Місце для портретного фото')}</div></div>`; },
+    tiles: (s, key) => `<nav class="tiles" aria-label="Основні розділи">${S.site.pages.slice(1).map(p => { const o = (s.items || []).find(x => x.id === p.id) || {}, a = `<a class="${boxCls(o).trim()}"${boxSty(o)} href="${link(p.id)}">${icon(p.icon)}<span${sty(o, 'title')}>${esc(o.title || p.name)}</span>${o.text ? `<small${sty(o, 'text')}>${esc(o.text)}</small>` : ''}</a>`; return S.edit ? `<div class="tile">${a}<div class="tools"><button data-ed="edit" data-key="${key}" data-id="${p.id}">${icon('pencil')}Змінити</button></div></div>` : a; }).join('')}</nav>`,
     news: s => `<div class="news">${s.columns.map(c => {
       const list = c.from.flatMap(k => { const x = section(k); return (x.items || []).filter(i => x.type !== 'catalog' || i.parent).map(i => ({ i, k })); }).sort((a, b) => (b.i.added || 0) - (a.i.added || 0)).slice(0, 3);
       return `<section><h3>${esc(c.title)}</h3>${list.length ? `<ul>${list.map(({ i, k }) => `<li><a href="${link(...k.split('/'))}">${img((i.photos || [])[0])}<span>${esc(i.title)}${i.date ? `<small>${esc(i.date)}</small>` : ''}</span></a></li>`).join('')}</ul>` : `<p class="empty">${esc(c.empty)}</p>`}<a class="more" href="${link(c.page)}">Перейти до розділу${icon('chevron-right')}</a></section>`;
     }).join('')}</div>`,
-    text: s => `<div class="article"><div>${s.quote ? quote(s) : ''}</div><div>${body(s)}${s.cta ? go(...s.cta) : ''}</div></div>`,
-    cards: (s, key) => `${intro(s)}<div class="grid c${s.cols}">${(s.items || []).map(i => card(key, i)).join('')}${slots(key, s)}</div>${s.after ? `<div class="lead"${sty(s, 'after')}>${rich(s.after)}</div>` : ''}${quote(s)}`,
-    chips: (s, key) => `<ul class="chips">${(s.items || []).map(i => `<li><a href="${link('materials', 'catalog')}"${sty(i, 'title')}>${esc(i.title)}</a>${itemTools(key, i)}</li>`).join('')}</ul>`,
-    split: (s, key) => { const ph = (s.photos || [])[0]; const own = ph && (ph.size || ph.fmt || /^(uploads|\/_blob)\//.test(ph.src)); return `${intro(s)}<div class="split${s.flip ? ' flip' : ''}${own ? ' sized' : ''}"${own ? ` style="--w:${Math.min(75, sizeOf(ph))}%"` : ''}><div class="stackcards">${(s.items || []).map(i => card(key, i)).join('')}${slots(key, s)}</div><div class="splitphoto">${own ? fig('', s, { x: { ...ph, size: 100 } }) : ph ? `<figure>${img(ph)}</figure>` : slotBox(s.photoSlot || 'Місце для фото')}</div></div>`; },
-    docs: (s, key) => `${intro(s)}<div class="grid docs">${(s.items || []).map(i => `<article class="card doc${mcls(i)}">${medias(i).length ? gallery(key, i, 1) : slotBox('Фото документа', 'file-text')}${metaLine(i)}<h3${sty(i, 'title')}>${esc(i.title)}</h3>${body(i)}${buttons(i)}${itemTools(key, i)}</article>`).join('')}${slots(key, s, 'tall')}</div>`,
+    text: s => `<div class="article"><div>${s.quote ? quote(s) : ''}</div><div class="${boxCls(s).trim()}"${boxSty(s)}>${body(s)}${s.cta ? go(...s.cta) : ''}</div></div>`,
+    cards: (s, key) => `${intro(s)}<div class="grid c${s.cols}">${(s.items || []).map(i => card(key, i)).join('')}${slots(key, s)}</div>${s.after ? `<div class="lead${boxCls(s)}"${boxSty(s)}><div${sty(s, 'after')}>${rich(s.after)}</div></div>` : ''}${quote(s)}`,
+    chips: (s, key) => `<ul class="chips">${(s.items || []).map(i => `<li><a class="${boxCls(i).trim()}"${boxSty(i)} href="${link('materials', 'catalog')}">${span(i, 'title', i.title)}</a>${itemTools(key, i)}</li>`).join('')}</ul>`,
+    split: (s, key) => { const ph = (s.photos || [])[0]; const own = ph && (ph.size || ph.fmt || /^(uploads|\/_blob)\//.test(ph.src)); return `${intro(s)}<div class="split${(s.side ? s.side === 'right' : s.flip) ? ' flip' : ''}${own ? ' sized' : ''}"${own ? ` style="--w:${Math.min(75, sizeOf(ph))}%"` : ''}><div class="stackcards">${(s.items || []).map(i => card(key, i)).join('')}${slots(key, s)}</div><div class="splitphoto">${ph ? field(s, own ? fig('', s, { x: { ...ph, size: 100 } }) : `<figure>${img(ph)}</figure>`) : slotBox(s.photoSlot || 'Місце для фото')}</div></div>`; },
+    docs: (s, key) => `${intro(s)}<div class="grid docs">${(s.items || []).map(i => `<article class="card doc${mcls(i)}${boxCls(i)}"${boxSty(i)}>${medias(i).length ? '' : slotBox('Фото документа', 'file-text')}${lay(key, i, 1, `${metaLine(i)}<h3${sty(i, 'title')}>${esc(i.title)}</h3>${body(i)}`, 1)}${buttons(i)}${itemTools(key, i)}</article>`).join('')}${slots(key, s, 'tall')}</div>`,
     timeline: (s, key) => { const y = i => +(String(i.date || i.title).match(/\d{4}/) || [9999])[0]; const ph = (s.photos || [])[0];
-      return `<div class="banner">${ph ? `<div class="media">${fig('', s, { x: { ...ph, size: ph.size || 100 } })}</div>` : slotBox('Місце для широкої горизонтальної ілюстрації')}</div>${intro(s)}<ol class="timeline">${(s.items || []).slice().sort((a, b) => y(a) - y(b)).map(i => `<li><b${sty(i, 'date')}>${esc(i.date)}</b><div><h3${sty(i, 'title')}>${esc(i.title)}</h3>${body(i)}${media(key, i)}${itemTools(key, i)}</div></li>`).join('')}${openSlots(s).length ? `<li class="blank"><b>Рік</b><div class="grid c3">${slots(key, s)}</div></li>` : ''}</ol>`; },
+      return `<div class="banner">${ph ? field(s, `<div class="media">${fig('', s, { x: { ...ph, size: ph.size || 100 } })}</div>`) : slotBox('Місце для широкої горизонтальної ілюстрації')}</div>${intro(s)}<ol class="timeline">${(s.items || []).slice().sort((a, b) => y(a) - y(b)).map(i => `<li><b${sty(i, 'date')}>${esc(i.date)}</b><div class="tl${boxCls(i)}"${boxSty(i)}>${lay(key, i, 0, `<h3${sty(i, 'title')}>${esc(i.title)}</h3>${body(i)}`)}${buttons(i)}${itemTools(key, i)}</div></li>`).join('')}${openSlots(s).length ? `<li class="blank"><b>Рік</b><div class="grid c3">${slots(key, s)}</div></li>` : ''}</ol>`; },
     catalog: (s, key) => `${intro(s)}<div class="catalog">${(s.items || []).filter(i => !i.parent).map((d, n) => {
       const kids = s.items.filter(i => i.parent === d.id);
-      return `<details data-keep="${esc(d.id)}"${n === 0 ? ' open' : ''}><summary><h3${sty(d, 'title')}>${esc(d.title)}</h3><span>${kids.length ? 'Матеріалів: ' + kids.length : 'Матеріали буде додано'}</span></summary><div class="disc">${body(d)}${media(key, d)}${itemTools(key, d)}<div class="cats">${s.cats.map(c => `<section><h4>${esc(c)}</h4>${kids.filter(k => k.category === c).map(k => `<article class="material"><b${sty(k, 'title')}>${esc(k.title)}</b>${body(k)}${media(key, k) || '<p class="empty">Файл буде додано</p>'}${itemTools(key, k)}</article>`).join('') || (S.edit ? '' : '<p class="empty">Ще немає матеріалів</p>')}${S.edit ? `<button class="addin" data-ed="add" data-key="${key}" data-parent="${esc(d.id)}" data-cat="${esc(c)}">${icon('plus')}Додати</button>` : ''}</section>`).join('')}</div></div></details>`;
+      return `<details class="${boxCls(d).trim()}"${boxSty(d)} data-keep="${esc(d.id)}"${n === 0 ? ' open' : ''}><summary><h3${sty(d, 'title')}>${esc(d.title)}</h3><span>${kids.length ? 'Матеріалів: ' + kids.length : 'Матеріали буде додано'}</span></summary><div class="disc">${lay(key, d, 0, body(d))}${buttons(d)}${itemTools(key, d)}<div class="cats">${s.cats.map(c => `<section><h4>${esc(c)}</h4>${kids.filter(k => k.category === c).map(k => `<article class="material${boxCls(k)}"${boxSty(k)}>${lay(key, k, 0, `<b${sty(k, 'title')}>${esc(k.title)}</b>${body(k)}`)}${buttons(k) || (medias(k).length ? '' : '<p class="empty">Файл буде додано</p>')}${itemTools(key, k)}</article>`).join('') || (S.edit ? '' : '<p class="empty">Ще немає матеріалів</p>')}${S.edit ? `<button class="addin" data-ed="add" data-key="${key}" data-parent="${esc(d.id)}" data-cat="${esc(c)}">${icon('plus')}Додати</button>` : ''}</section>`).join('')}</div></div></details>`;
     }).join('')}</div>`,
-    links: (s, key) => `${intro(s)}<div class="resources">${(s.items || []).map(i => `<article><div><h3${sty(i, 'title')}>${esc(i.title)}</h3>${body(i)}</div><div>${buttons(i)}${itemTools(key, i)}</div>${gallery(key, i)}</article>`).join('')}${slots(key, s, 'row')}</div>`,
+    links: (s, key) => `${intro(s)}<div class="resources">${(s.items || []).map(i => { const t = `<h3${sty(i, 'title')}>${esc(i.title)}</h3>${body(i)}`, own = i.pos && medias(i).length; return `<article class="${boxCls(i).trim()}"${boxSty(i)}><div class="rtext${own ? ' all' : ''}">${own ? lay(key, i, 0, t) : t}</div><div>${buttons(i)}${itemTools(key, i)}</div>${own ? '' : gallery(key, i)}</article>`; }).join('')}${slots(key, s, 'row')}</div>`,
     events: (s, key) => { const f = S.filter[key] || '', all = s.items || [], list = all.filter(i => !f || i.category === f).slice().sort((a, b) => (b.added || 0) - (a.added || 0));
       return `${intro(s)}<div class="filters" role="group" aria-label="Категорії">${['', ...s.cats].map(c => { const n = c ? all.filter(i => i.category === c).length : all.length; return `<button data-filter="${key}" data-cat="${esc(c)}" aria-pressed="${f === c}">${c ? esc(c) : 'Усі матеріали'}<i>${n}</i></button>`; }).join('')}</div><div class="grid c3">${list.map(i => eventCard(key, i)).join('') || `<div class="slot wide">${icon('image')}<span>${f ? `У категорії «${esc(f)}» ще немає матеріалів` : 'Тут з’являться матеріали з описом, датою, фотографіями, відео та документами'}</span>${S.edit ? `<button class="btn" data-ed="add" data-key="${key}" data-cat="${esc(f)}">${icon('plus')}Додати матеріал</button>` : ''}</div>`}</div>`; },
-    gallery: (s, key) => `${intro(s)}<div class="grid c3">${(s.items || []).map(i => `<article class="gal${mcls(i)}">${gallery(key, i, 1)}${metaLine(i)}${i.title ? `<h3${sty(i, 'title')}>${esc(i.title)}</h3>` : ''}${body(i)}${buttons(i)}${itemTools(key, i)}</article>`).join('')}${slots(key, s, 'tall')}</div>`,
-    reviews: (s, key) => `${intro(s)}<div class="grid c2">${(s.items || []).map(i => `<article class="card review">${body(i)}<footer>${img((i.photos || [])[0])}<div><b${sty(i, 'title')}>${esc(i.title)}</b>${i.date ? `<small${sty(i, 'date')}>${esc(i.date)}</small>` : ''}</div></footer>${itemTools(key, i)}</article>`).join('')}${slots(key, s, 'tall')}</div>`,
+    gallery: (s, key) => `${intro(s)}<div class="grid c3">${(s.items || []).map(i => `<article class="gal${mcls(i)}${boxCls(i)}"${boxSty(i)}>${lay(key, i, 1, `${metaLine(i)}${i.title ? `<h3${sty(i, 'title')}>${esc(i.title)}</h3>` : ''}${body(i)}`, 1)}${buttons(i)}${itemTools(key, i)}</article>`).join('')}${slots(key, s, 'tall')}</div>`,
+    reviews: (s, key) => `${intro(s)}<div class="grid c2">${(s.items || []).map(i => `<article class="card review${boxCls(i)}"${boxSty(i)}>${body(i)}<footer>${img((i.photos || [])[0])}<div><b${sty(i, 'title')}>${esc(i.title)}</b>${i.date ? `<small${sty(i, 'date')}>${esc(i.date)}</small>` : ''}</div></footer>${itemTools(key, i)}</article>`).join('')}${slots(key, s, 'tall')}</div>`,
     contacts: (s, key) => { const ic = { phone: 'phone', email: 'mail', work: 'building-2', address: 'map-pin', hours: 'clock' }, em = contactEmail(), on = em || S.site.formEndpoint;
-      return `<div class="contacts"><div class="contactlist">${s.items.map(i => { const v = i.text || ''; const val = !v ? `<span class="empty">${esc(i.hint)}</span>` : i.id === 'email' && em ? `<a href="mailto:${esc(em)}"${sty(i, 'text')}>${esc(em)}</a>` : i.id === 'phone' ? `<a href="tel:${esc(v.replace(/[^\d+]/g, ''))}"${sty(i, 'text')}>${esc(v)}</a>` : body(i); return `<div>${icon(ic[i.id] || 'mail')}<div><h3${sty(i, 'title')}>${esc(i.title)}</h3>${val}${S.edit ? `<div class="tools"><button data-ed="edit" data-key="${key}" data-id="${esc(i.id)}">${icon('pencil')}Змінити</button></div>` : ''}</div></div>`; }).join('')}</div>
+      return `<div class="contacts"><div class="contactlist">${s.items.map(i => { const v = i.text || ''; const val = !v ? `<span class="empty">${esc(i.hint)}</span>` : i.id === 'email' && em ? `<a href="mailto:${esc(em)}"${sty(i, 'text')}>${esc(em)}</a>` : i.id === 'phone' ? `<a href="tel:${esc(v.replace(/[^\d+]/g, ''))}"${sty(i, 'text')}>${esc(v)}</a>` : body(i); return `<div class="${boxCls(i).trim()}"${boxSty(i)}>${icon(ic[i.id] || 'mail')}<div><h3${sty(i, 'title')}>${esc(i.title)}</h3>${val}${S.edit ? `<div class="tools"><button data-ed="edit" data-key="${key}" data-id="${esc(i.id)}">${icon('pencil')}Змінити</button></div>` : ''}</div></div>`; }).join('')}</div>
       <form id="contact"><h2>Форма зворотного зв’язку</h2><fieldset${on ? '' : ' disabled'}><label for="f-name">Ім’я</label><input id="f-name" name="name" autocomplete="name" required><label for="f-mail">Електронна пошта</label><input id="f-mail" name="email" type="email" autocomplete="email" required><label for="f-text">Повідомлення</label><textarea id="f-text" name="message" rows="5" required></textarea><button class="btn" type="submit">Надіслати</button></fieldset><p id="f-status" role="status">${on ? '' : 'Форма запрацює, щойно в контактах буде вказано електронну пошту.'}</p></form></div>`; }
   };
   const contactEmail = () => { const e = (section('contacts/info').items.find(i => i.id === 'email') || {}).text || ''; return /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(e.trim()) ? e.trim() : ''; };
@@ -150,6 +167,6 @@
     for (const p of S.site.pages) { hit(p, '', p.name, ''); for (const s of p.sections) { if (s.title !== p.name || s.text) hit(p, s.id, s.title, [s.text, s.after, s.quote, ...(s.cats || [])].join(' ')); for (const i of s.items || []) hit(p, s.id, i.title || s.title, [i.text, i.category, i.date, ...(i.files || []).map(f => f.name), ...(i.photos || []).map(f => f.caption)].join(' ')); } }
     const seen = {}; return out.filter(o => { const k = o.href + o.title; return seen[k] ? 0 : seen[k] = 1; }).slice(0, 12);
   };
-  const api = { S, esc, icon, url, main, header, footer, search, section, page, link, contactEmail, img, isPdf, FONTS, RATIO, css, sizeOf, srcOf, ratioOf };
+  const api = { S, esc, icon, url, main, header, footer, search, section, page, link, contactEmail, img, isPdf, FONTS, RATIO, css, sizeOf, srcOf, ratioOf, lum, isDark, col };
   if (typeof module !== 'undefined') module.exports = api; else root.R = api;
 })(typeof window !== 'undefined' ? window : globalThis);
