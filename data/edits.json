@@ -517,7 +517,15 @@
  "experience--timeline": {
   "title": "Заголовок",
   "text": "",
-  "photos": [],
+  "photos": [
+   {
+    "src": "uploads/my50do2v97g4.jpg",
+    "caption": "",
+    "w": 1800,
+    "h": 640,
+    "size": 75
+   }
+  ],
   "items": [],
   "hiddenSlots": [
    0,
