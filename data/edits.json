@@ -515,12 +515,18 @@
   "rt": {}
  },
  "experience--timeline": {
-  "title": "Хронологія професійного досвіду",
+  "title": "Заголовок",
+  "text": "",
   "photos": [],
   "items": [],
   "hiddenSlots": [
    0,
    1
-  ]
+  ],
+  "touched": true,
+  "st": {},
+  "box": {},
+  "side": "",
+  "rt": {}
  }
 }
