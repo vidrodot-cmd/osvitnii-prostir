@@ -507,5 +507,13 @@
     "added": 1798324652439
    }
   ]
+ },
+ "experience--timeline": {
+  "title": "Хронологія професійного досвіду",
+  "photos": [],
+  "items": [],
+  "hiddenSlots": [
+   0
+  ]
  }
 }
