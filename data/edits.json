@@ -517,7 +517,14 @@
  "experience--timeline": {
   "title": "Заголовок",
   "text": "",
-  "photos": [],
+  "photos": [
+   {
+    "src": "uploads/my50b6aeta5h.jpg",
+    "caption": "",
+    "w": 1672,
+    "h": 941
+   }
+  ],
   "items": [],
   "hiddenSlots": [
    0,
