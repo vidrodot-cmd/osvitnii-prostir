@@ -404,5 +404,16 @@
     "rt": {}
    }
   ]
+ },
+ "education--docs": {
+  "title": "Дипломи, сертифікати",
+  "text": "",
+  "photos": [],
+  "items": [],
+  "touched": true,
+  "st": {},
+  "box": {},
+  "side": "",
+  "rt": {}
  }
 }
