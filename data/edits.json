@@ -818,6 +818,9 @@
      "title": {
       "a": "center"
      }
+    },
+    "box": {
+     "bg": "#d5ada5"
     }
    }
   ]
