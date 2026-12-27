@@ -27,6 +27,9 @@
     prata: ['Prata', '"Prata",serif', 1], forum: ['Forum', '"Forum",serif', 1], cormorantgaramond: ['Cormorant Garamond', '"Cormorant Garamond",serif', 1], cormorantunicase: ['Cormorant Unicase', '"Cormorant Unicase",serif', 1], philosopher: ['Philosopher', '"Philosopher",serif', 1], alice: ['Alice', '"Alice",serif', 1], merriweather: ['Merriweather', '"Merriweather",serif', 1], ptserif: ['PT Serif', '"PT Serif",serif', 1], oldstandardtt: ['Old Standard TT', '"Old Standard TT",serif', 1], vollkorn: ['Vollkorn', '"Vollkorn",serif', 1], gabriela: ['Gabriela', '"Gabriela",serif', 1], bonanova: ['Bona Nova', '"Bona Nova",serif', 1],
     montserratalternates: ['Montserrat Alternates', '"Montserrat Alternates",sans-serif', 1], opensans: ['Open Sans', '"Open Sans",sans-serif', 1], nunito: ['Nunito', '"Nunito",sans-serif', 1], raleway: ['Raleway', '"Raleway",sans-serif', 1], manrope: ['Manrope', '"Manrope",sans-serif', 1], jura: ['Jura', '"Jura",sans-serif', 1], exo2: ['Exo 2', '"Exo 2",sans-serif', 1], tenorsans: ['Tenor Sans', '"Tenor Sans",sans-serif', 1], marmelad: ['Marmelad', '"Marmelad",sans-serif', 1], geologica: ['Geologica', '"Geologica",sans-serif', 1], playsans: ['Play', '"Play",sans-serif', 1], ubuntu: ['Ubuntu', '"Ubuntu",sans-serif', 1] };
   const loaded = {};
+  // Підкреслення u: [стиль, товщина, відступ]; маркер — товста лінія, що заходить під літери
+  const LINES = { 1: ['solid', '1.5px'], 2: ['solid', '4px'], 3: ['double', '1.5px'], 4: ['dotted', '3px'], 5: ['dashed', '2px'], 6: ['wavy', '1.5px'], 7: ['solid', '.55em', '-.36em'] };
+  const hex = c => /^#[0-9a-f]{6}$/i.test(c || '') ? c : '';
   const css = o => {
     if (!o) return '';
     const f = Object.hasOwn(FONTS, o.f || '') && FONTS[o.f], n = Math.round(+o.s), out = [];
@@ -36,6 +39,13 @@
     if (o.b === '400' || o.b === '700') out.push('font-weight:' + o.b);
     if (o.i === '1' || o.i === '0') out.push('font-style:' + (o.i === '1' ? 'italic' : 'normal'));
     if (f) out.push('font-family:' + f[1]);
+    const ln = LINES[o.u], uc = hex(o.uc), oc = hex(o.oc) || '#f8e3b4', w = +o.o;
+    if (ln) out.push('text-decoration-line:underline', `text-decoration-style:${ln[0]}`, `text-decoration-color:${uc || (ln[2] ? 'color-mix(in srgb,currentColor 28%,transparent)' : 'currentColor')}`, `text-decoration-thickness:${ln[1]}`, `text-underline-offset:${ln[2] || '.22em'}`, ...(ln[2] ? ['text-decoration-skip-ink:none'] : []));
+    if (o.o === '0') out.push('text-shadow:none');
+    else if (w >= 1 && w <= 3) out.push('text-shadow:' + [w, ...(w > 1 ? [w / 2] : [])].flatMap(r => Array.from({ length: 12 }, (_, i) => `${+(r * Math.cos(i * Math.PI / 6)).toFixed(2)}px ${+(r * Math.sin(i * Math.PI / 6)).toFixed(2)}px 0 ${oc}`)).join(','));
+    else if (o.o === 'sh') out.push(`text-shadow:.08em .08em 0 ${oc}`);
+    else if (o.o === 'gl') out.push(`text-shadow:0 0 .2em ${oc},0 0 .45em ${oc},0 0 .7em ${oc}`);
+    if (/^[0-3]$/.test(o.t || '')) out.push(`text-transform:${o.t === '1' || o.t === '3' ? 'uppercase' : 'none'}`, `letter-spacing:${o.t === '2' || o.t === '3' ? '.12em' : 'normal'}`);
     if (/^(left|center|right|justify)$/.test(o.a || '')) out.push('text-align:' + o.a);
     return out.join(';');
   };
@@ -77,7 +87,13 @@
   // Розмір вкладки: card = { w: ширина у відсотках ряду, h: найменша висота в пікселях, a: де стоїть }
   const cardOf = it => { const c = (it && it.card) || {}; return { w: +c.w >= 20 && +c.w <= 100 ? +c.w : 0, h: +c.h >= 40 && +c.h <= 1200 ? +c.h : 0, a: /^(left|center|right)$/.test(c.a || '') ? c.a : '', p: pad(c.p, 80) }; };
   const pad = (n, max) => typeof n === 'number' && n >= 0 && n <= max ? n : null; // null — звичайні поля
-  const boxCls = it => { const c = cardOf(it); return colorCls(it) + (c.w ? ' cw' : '') + (c.h ? ' ch' : '') + (c.p !== null ? ' cp' : '') + (c.a ? ' ca-' + c.a : ''); };
+  /* Оздоблення вкладки: box.fr — вид рамки, box.or — візерунок (кути c*, смуги b*, тло), box.oc — його колір, box.os — помітність, box.rd — кути */
+  const FRAMES = ['thin', 'solid', 'thick', 'double', 'inner', 'dashed', 'dotted', 'left', 'top', 'hard', 'soft'], ORNS = ['c1', 'c2', 'c3', 'c4', 'b1', 'b2', 'b3', 'b4', 'dots', 'peas', 'flowers', 'leaves', 'stars', 'waves', 'diag', 'grid', 'lines'], ROUND = { 0: '0px', 1: '20px', 2: '34px', 3: '34px 6px', 4: '6px 34px' };
+  const decor = it => { const b = (it && it.box) || {}; return bare(it) ? {} : { fr: FRAMES.includes(b.fr) ? b.fr : '', or: ORNS.includes(b.or) ? b.or : '', rd: Object.hasOwn(ROUND, b.rd || '') ? ROUND[b.rd] : '' }; };
+  const strength = b => b.os >= 5 && b.os <= 100 ? +b.os : 60;
+  const decCls = it => { const d = decor(it); return (d.fr || d.or ? ' dec' : '') + (d.fr ? ` fr fr-${d.fr}` : '') + (d.or ? ` orn or-${d.or}${/^[cb]\d/.test(d.or) ? ` or${d.or[0]}` : ''}` : '') + (d.rd ? ' rd' : ''); };
+  const decSty = it => { const d = decor(it), soft = col(it, 'bg') && isDark(col(it, 'bg')) ? '#f8e3b4' : '#813b3d'; return (d.fr ? `--fc:${col(it, 'line') || soft};` : '') + (d.or ? `--oc:${col(it, 'oc') || soft};--oo:${+(strength(it.box) / 100 * (/^[cb]\d/.test(d.or) ? 1 : .45)).toFixed(2)};` : '') + (d.rd ? `--rd:${d.rd};` : ''); };
+  const boxCls = it => { const c = cardOf(it); return colorCls(it) + decCls(it) + (c.w ? ' cw' : '') + (c.h ? ' ch' : '') + (c.p !== null ? ' cp' : '') + (c.a ? ' ca-' + c.a : ''); };
   // Поля картки: look = card (звичайні) | thin (тонкі) | none (без полів) | photo (лише фото). Порожньо — як у розділі
   let curLook = '';
   const LOOKS = ['card', 'thin', 'none', 'photo'];
@@ -86,7 +102,7 @@
   const one = it => medias(it).length === 1 && !beside(it);
   const lkCls = it => { const l = lookOf(it); return l ? ` lk lk-${l}` : ''; };
   const colorCls = it => bare(it) ? '' : (col(it, 'bg') ? ` bgd ${isDark(col(it, 'bg')) ? 'ondark' : 'onlight'}` : '') + (col(it, 'line') ? ' brd' : '');
-  const boxSty = it => { const b = col(it, 'bg'), l = col(it, 'line'); const c = cardOf(it), m = it.type && it.type !== 'photo' ? [] : medias(it), x = m[0]; return m.length || b || l || c.w || c.h || c.p !== null ? ` style="${b ? `--bg:${b};` : ''}${l ? `--bl:${l};` : ''}${c.w ? `--cw:${c.w};` : ''}${c.h ? `--ch:${c.h}px;` : ''}${c.p !== null ? `--cp:${c.p}px;` : ''}${x ? `--mr:${(ratioOf(x.x, x.video) || 1.4).toFixed(4)};--ms:${m.length === 1 ? sizeOf(x.x) : 100}` : ''}"` : ''; };
+  const boxSty = it => { const b = col(it, 'bg'), l = col(it, 'line'); const c = cardOf(it), m = it.type && it.type !== 'photo' ? [] : medias(it), x = m[0], dec = decSty(it); return m.length || b || l || dec || c.w || c.h || c.p !== null ? ` style="${dec}${b ? `--bg:${b};` : ''}${l ? `--bl:${l};` : ''}${c.w ? `--cw:${c.w};` : ''}${c.h ? `--ch:${c.h}px;` : ''}${c.p !== null ? `--cp:${c.p}px;` : ''}${x ? `--mr:${(ratioOf(x.x, x.video) || 1.4).toFixed(4)};--ms:${m.length === 1 ? sizeOf(x.x) : 100}` : ''}"` : ''; };
   const beside = it => it.pos === 'left' || it.pos === 'right';
   const isPdf = f => /\.pdf$/i.test(f.name || f.src || '');
 
@@ -285,6 +301,6 @@
     for (const p of S.site.pages) { hit(p, '', p.name, ''); for (const s of p.sections) { if (s.title && (s.title !== p.name || s.text)) hit(p, s.id, s.title, [s.text, s.after, s.quote, ...catsOf(s)].join(' ')); for (const i of s.items || []) if (!i.parent) hit(p, s.id, i.title || s.title, [i.text, i.category, i.date, ...(i.files || []).map(f => f.name), ...(i.photos || []).map(f => f.caption)].join(' ')); } }
     const seen = {}; return out.filter(o => { const k = o.href + o.title; return seen[k] ? 0 : seen[k] = 1; }).slice(0, 12);
   };
-  const api = { S, esc, icon, url, main, header, footer, search, section, page, link, contactEmail, img, isPdf, FONTS, RATIO, css, sizeOf, srcOf, PER, perOf, perMob, GRIDS, ratioOf, fixedOf, cardOf, gallery, gridOf, mobOf, lum, isDark, col, GO, LOOKS, lookOf, catsOf, viewOf, winOf, oneSection };
+  const api = { plain, boxCls, boxSty, FRAMES, ORNS, strength, S, esc, icon, url, main, header, footer, search, section, page, link, contactEmail, img, isPdf, FONTS, RATIO, css, sizeOf, srcOf, PER, perOf, perMob, GRIDS, ratioOf, fixedOf, cardOf, gallery, gridOf, mobOf, lum, isDark, col, GO, LOOKS, lookOf, catsOf, viewOf, winOf, oneSection };
   if (typeof module !== 'undefined') module.exports = api; else root.R = api;
 })(typeof window !== 'undefined' ? window : globalThis);
