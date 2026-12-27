@@ -111,11 +111,30 @@
     const inner = video ? embed(x) : key ? `<button class="zoom" data-photo="${esc(key)}|${esc(it.id)}|${i}" aria-label="Збільшити фото${x.caption ? ': ' + esc(x.caption) : ''}">${img(x)}</button>` : img(x);
     return inner && `<figure class="m${fixed ? ' fixed' : ''}${fixed && x.fit === 'in' ? ' fit' : ''}${x.caption && /^(top|left|right)$/.test(it.capPos || '') ? ' cap-' + it.capPos : ''}" style="--w:${Math.min(100, sizeOf(x) * k)};--r:${(q || 9).toFixed(4)}">${inner}${x.caption ? `<figcaption${sty(it, 'cap')}>${esc(x.caption)}</figcaption>` : ''}</figure>`;
   };
+  /* Макети кількох фото: grid = 2 | 3 | 4 | 5 (у ряд), lead (одне велике, решта в ряд), strip (стрічка). mob — скільки в ряд на телефоні */
+  const GRIDS = ['2', '3', '4', '5', 'lead', 'strip'];
+  const gridOf = it => GRIDS.includes(it.grid) && medias(it).length > 1 ? it.grid : '';
+  const mobOf = it => /^[123]$/.test(it.mob || '') ? +it.mob : gridOf(it) ? 2 : 1;
+  const chunk = (a, n) => a.length ? [a.slice(0, n), ...chunk(a.slice(n), n)] : [];
+  const layout = (key, it, kind) => {
+    const all = medias(it), q = m => ratioOf(m.x, m.video) || (m.video ? 16 / 9 : 4 / 3), sum = a => a.reduce((n, m) => n + q(m), 0), plainCap = { ...it, capPos: it.capPos === 'top' ? 'top' : '' };
+    const solo = mobOf(it) === 2 && (all.length - (kind === 'lead')) % 2 ? all[all.length - 1] : null;
+    const cell = (m, cls = '') => fig(key, plainCap, m).replace('class="m', `class="m${cls}${m === solo ? ' solo' : ''}`).replace(/style="[^"]*"/, `style="--r:${q(m).toFixed(4)}"`);
+    if (kind === 'strip') return `<div class="media strip" tabindex="0" role="group" aria-label="Стрічка фото, гортайте вбік">${all.map(m => cell(m)).join('')}</div>`;
+    const n = kind === 'lead' ? Math.min(4, Math.max(2, all.length - 1)) : +kind, rest = kind === 'lead' ? all.slice(1) : all, rows = chunk(rest, n);
+    // Висота фото в ряду однакова; неповний ряд не розтягується, а стає посередині
+    const full = rows[0].length === n ? sum(rows[0]) : sum(rest) / rest.length * n;
+    return (kind === 'lead' ? `<div class="media row first" style="--sum:${q(all[0]).toFixed(4)}">${cell(all[0], ' big')}</div>` : '') + rows.map(w => { const gap = w.length < n ? Math.max(0, full - sum(w)) / 2 : 0, pad = gap ? `<i class="pad" style="--r:${gap.toFixed(4)}"></i>` : ''; return `<div class="media row" style="--sum:${(sum(w) + gap * 2).toFixed(4)}">${pad}${w.map(m => cell(m)).join('')}${pad}</div>`; }).join('');
+  };
+  // Звичайне розташування: у ряд стає стільки фото, скільки дозволяє їхня ширина у відсотках (до чотирьох).
   // У картці на пів рядка фото займає її ширину, тому відсотки подвоюються
   const gallery = (key, it, half) => {
-    const all = medias(it), k = half && !isWide(it) ? 2 : 1, rows = [];
-    for (const m of all) { const last = rows[rows.length - 1]; if (last && !beside(it) && last.length < 2 && sizeOf(last[0].x) + sizeOf(m.x) <= 100) last.push(m); else rows.push([m]); }
-    return field(it, rows.map(q => `<div class="media">${q.map(m => fig(key, it, beside(it) ? { ...m, x: { ...m.x, size: 100 } } : m, k)).join('')}</div>`).join(''));
+    const all = medias(it), k = half && !isWide(it) ? 2 : 1, kind = gridOf(it), rows = [];
+    const wrap = h => kind || mobOf(it) > 1 ? `<div class="lay${kind ? ' g-' + kind : ''}" style="--mc:${mobOf(it)}">${h}</div>` : h;
+    if (kind) return field(it, wrap(layout(key, it, kind)));
+    for (const m of all) { const last = rows[rows.length - 1]; if (last && !beside(it) && last.length < 4 && last.reduce((n, q) => n + sizeOf(q.x), 0) + sizeOf(m.x) <= 100) last.push(m); else rows.push([m]); }
+    const h = rows.map(q => `<div class="media">${q.map(m => fig(key, it, beside(it) ? { ...m, x: { ...m.x, size: 100 } } : m, k)).join('')}</div>`).join('');
+    return field(it, all.length ? wrap(h) : h);
   };
   // Поле навколо фото з вибраним кольором
   const field = (it, html) => { const c = col(it, 'm'); return html && c ? `<div class="mb ${isDark(c) ? 'ondark' : 'onlight'}" style="--bg:${c}">${html}</div>` : html; };
@@ -123,7 +142,7 @@
   const lay = (key, it, half, text, first) => {
     const g = gallery(key, it, half);
     if (!g) return text;
-    if (beside(it)) return `<div class="beside ${it.pos}" style="--w:${Math.min(70, Math.max(30, ...medias(it).map(m => sizeOf(m.x))))}%"><div class="btext">${text}</div><div class="bmedia">${g}</div></div>`;
+    if (beside(it)) return `<div class="beside ${it.pos}" style="--w:${gridOf(it) ? 60 : Math.min(70, Math.max(30, ...medias(it).map(m => sizeOf(m.x))))}%"><div class="btext">${text}</div><div class="bmedia">${g}</div></div>`;
     return (it.pos ? it.pos === 'bottom' : first) ? g + text : text + g;
   };
   const isWide = it => { const m = medias(it); return m.length && beside(it) || m.length > 1 || m.some(q => sizeOf(q.x) > 50); };
@@ -140,6 +159,7 @@
     if (!keep && items.length) return [];
     return (s.slots || []).map((label, i) => ({ label, i })).filter(x => !used.includes(x.i) && !hid.includes(x.i));
   };
+  const addTile = (key, cat) => `<button class="addtile" data-ed="add" data-key="${key}" data-cat="${esc(cat)}">${icon('plus')}<span>Додати ще один матеріал${cat ? `<small>у вкладку «${esc(cat)}»</small>` : ''}</span></button>`;
   const slotIcon = { docs: 'file-text', gallery: 'image', links: 'external-link', reviews: 'message-circle', timeline: 'calendar-days' };
   const slots = (key, s, cls = '') => openSlots(s).map(x => S.edit
     ? `<div class="slot ${cls}"><button class="fill" data-ed="slot" data-key="${key}" data-slot="${x.i}">${icon('plus')}<span>${esc(x.label)}</span><small>Натисніть, щоб заповнити</small></button><button class="hide" data-ed="hideslot" data-key="${key}" data-slot="${x.i}" aria-label="Прибрати це місце">${icon('x')}</button></div>`
@@ -171,7 +191,7 @@
     }).join('')}</div>`,
     links: (s, key) => `${intro(s)}<div class="resources">${(s.items || []).map(i => { const t = `<h3${sty(i, 'title')}>${tx(i, 'title')}</h3>${body(i)}`, own = i.pos && medias(i).length; return `<article class="${boxCls(i).trim()}"${boxSty(i)}><div class="rtext${own ? ' all' : ''}">${own ? lay(key, i, 0, t) : t}</div><div>${buttons(i)}${itemTools(key, i)}</div>${own ? '' : gallery(key, i)}</article>`; }).join('')}${slots(key, s, 'row')}</div>`,
     events: (s, key) => { const f = S.filter[key] || '', all = s.items || [], list = all.filter(i => !f || i.category === f).slice().sort((a, b) => (b.added || 0) - (a.added || 0));
-      return `${intro(s)}<div class="filters" role="group" aria-label="Категорії">${['', ...s.cats].map(c => { const n = c ? all.filter(i => i.category === c).length : all.length; return `<button data-filter="${key}" data-cat="${esc(c)}" aria-pressed="${f === c}">${c ? esc(c) : 'Усі матеріали'}<i>${n}</i></button>`; }).join('')}</div><div class="grid c3">${list.map(i => eventCard(key, i)).join('') || `<div class="slot wide">${icon('image')}<span>${f ? `У категорії «${esc(f)}» ще немає матеріалів` : 'Тут з’являться матеріали з описом, датою, фотографіями, відео та документами'}</span>${S.edit ? `<button class="btn" data-ed="add" data-key="${key}" data-cat="${esc(f)}">${icon('plus')}Додати матеріал</button>` : ''}</div>`}</div>`; },
+      return `${intro(s)}<div class="filters" role="group" aria-label="Категорії">${['', ...s.cats].map(c => { const n = c ? all.filter(i => i.category === c).length : all.length; return `<button data-filter="${key}" data-cat="${esc(c)}" aria-pressed="${f === c}">${c ? esc(c) : 'Усі матеріали'}<i>${n}</i></button>`; }).join('')}</div>${S.edit && list.length ? addTile(key, f) : ''}<div class="grid c3">${list.map(i => eventCard(key, i)).join('') || `<div class="slot wide">${icon('image')}<span>${f ? `У категорії «${esc(f)}» ще немає матеріалів` : 'Тут з’являться матеріали з описом, датою, фотографіями, відео та документами'}</span>${S.edit ? `<button class="btn" data-ed="add" data-key="${key}" data-cat="${esc(f)}">${icon('plus')}Додати матеріал</button>` : ''}</div>`}</div>${S.edit && list.length ? addTile(key, f) : ''}`; },
     gallery: (s, key) => `${intro(s)}<div class="grid c3">${(s.items || []).map(i => `<article class="gal${mcls(i)}${boxCls(i)}"${boxSty(i)}>${lay(key, i, 1, `${metaLine(i)}${i.title ? `<h3${sty(i, 'title')}>${tx(i, 'title')}</h3>` : ''}${body(i)}`, 1)}${buttons(i)}${itemTools(key, i)}</article>`).join('')}${slots(key, s, 'tall')}</div>`,
     reviews: (s, key) => `${intro(s)}<div class="grid c2">${(s.items || []).map(i => `<article class="card review${boxCls(i)}"${boxSty(i)}>${body(i)}<footer>${img((i.photos || [])[0])}<div><b${sty(i, 'title')}>${tx(i, 'title')}</b>${i.date ? `<small${sty(i, 'date')}>${esc(i.date)}</small>` : ''}</div></footer>${itemTools(key, i)}</article>`).join('')}${slots(key, s, 'tall')}</div>`,
     contacts: (s, key) => { const ic = { phone: 'phone', email: 'mail', work: 'building-2', address: 'map-pin', hours: 'clock' }, em = contactEmail(), on = em || S.site.formEndpoint;
@@ -197,6 +217,6 @@
     for (const p of S.site.pages) { hit(p, '', p.name, ''); for (const s of p.sections) { if (s.title !== p.name || s.text) hit(p, s.id, s.title, [s.text, s.after, s.quote, ...(s.cats || [])].join(' ')); for (const i of s.items || []) hit(p, s.id, i.title || s.title, [i.text, i.category, i.date, ...(i.files || []).map(f => f.name), ...(i.photos || []).map(f => f.caption)].join(' ')); } }
     const seen = {}; return out.filter(o => { const k = o.href + o.title; return seen[k] ? 0 : seen[k] = 1; }).slice(0, 12);
   };
-  const api = { S, esc, icon, url, main, header, footer, search, section, page, link, contactEmail, img, isPdf, FONTS, RATIO, css, sizeOf, srcOf, ratioOf, lum, isDark, col };
+  const api = { S, esc, icon, url, main, header, footer, search, section, page, link, contactEmail, img, isPdf, FONTS, RATIO, css, sizeOf, srcOf, ratioOf, gallery, gridOf, mobOf, lum, isDark, col };
   if (typeof module !== 'undefined') module.exports = api; else root.R = api;
 })(typeof window !== 'undefined' ? window : globalThis);
