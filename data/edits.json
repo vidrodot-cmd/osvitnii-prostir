@@ -509,9 +509,17 @@
   "items": [
    {
     "id": "xmy5020hsr0yi",
-    "title": "ввввв",
+    "title": "Психоемоційна підтримка дітей та підлітків в сучасних умовах. Практикум",
     "category": "Нагороди",
-    "photos": [],
+    "photos": [
+     {
+      "src": "uploads/my6aa8d8wmu8.jpg",
+      "caption": "",
+      "w": 1272,
+      "h": 1800,
+      "size": 50
+     }
+    ],
     "videos": [],
     "files": [],
     "links": [],
