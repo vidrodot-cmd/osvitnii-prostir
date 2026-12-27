@@ -1477,5 +1477,47 @@
   "view": "",
   "win": {},
   "look": ""
+ },
+ "students--media": {
+  "title": "Фото та відео з заходів",
+  "photos": [],
+  "items": [
+   {
+    "id": "xmy6fdsby0uz2",
+    "slot": 0,
+    "title": "Горизонти",
+    "photos": [
+     {
+      "src": "uploads/my6fe8o7nygc.jpg",
+      "caption": "",
+      "w": 1355,
+      "h": 1800,
+      "size": 50
+     },
+     {
+      "src": "uploads/my6febe4t5vh.jpg",
+      "caption": "",
+      "w": 1800,
+      "h": 1355,
+      "size": 50
+     },
+     {
+      "src": "uploads/my6fedlu6tie.jpg",
+      "caption": "",
+      "w": 1800,
+      "h": 1355,
+      "size": 50
+     }
+    ],
+    "videos": [],
+    "files": [],
+    "links": [],
+    "date": "",
+    "rt": {},
+    "text": "",
+    "grid": "strip",
+    "added": 1798410884123
+   }
+  ]
  }
 }
