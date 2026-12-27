@@ -63,7 +63,8 @@
     delete: src => line(async () => { const f = await read(src); if (f) await call('/contents/' + src, { method: 'DELETE', body: JSON.stringify({ message: 'Видалено файл', sha: f.sha }) }); })
   };
   // Щойно додані файли з'являються на сайті за хвилину-дві; до того власниця бачить їх просто з репозиторію
-  if (token) document.addEventListener('error', e => { const s = e.target.getAttribute?.('src') || ''; if (/^uploads\//.test(s)) e.target.src = `https://raw.githubusercontent.com/${REPO}/HEAD/${s}`; }, true);
+  const fallback = doc => token && doc.addEventListener('error', e => { const s = e.target.getAttribute?.('src') || ''; if (/^uploads\//.test(s)) e.target.src = `https://raw.githubusercontent.com/${REPO}/HEAD/${s}`; }, true);
+  fallback(document);
 
   /* Вхід */
   const box = document.querySelector('#login');
@@ -103,5 +104,5 @@
       }
     } catch (x) { b.disabled = false; st.textContent = x.own ? x.message : 'Не вдалося увійти. Спробуйте ще раз.'; }
   });
-  window.GitStore = { db, assets: () => token ? assets : null, signOut: () => { mem.clear(); location.reload(); } };
+  window.GitStore = { fallback, db, assets: () => token ? assets : null, signOut: () => { mem.clear(); location.reload(); } };
 }

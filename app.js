@@ -15,7 +15,9 @@
   window.draw = () => {
     const open = [...main.querySelectorAll('details')].map(d => [d.dataset.keep, d.open]), form = {};
     main.querySelectorAll('#contact [name]').forEach(e => form[e.id] = e.value);
+    const rolls = [...main.querySelectorAll('[data-roll]')].map(e => [e.dataset.roll, e.scrollLeft]);
     main.innerHTML = R.main();
+    for (const [k, x] of rolls) { const e = main.querySelector(`[data-roll="${k}"]`); if (e && x) { e.style.scrollBehavior = 'auto'; e.scrollLeft = x; e.style.scrollBehavior = ''; } }
     for (const [k, o] of open) { const d = [...main.querySelectorAll('details')].find(x => x.dataset.keep === k); if (d) d.open = o; }
     for (const k in form) { const e = document.getElementById(k); if (e) e.value = form[k]; }
   };
@@ -78,12 +80,18 @@
       box.innerHTML = r.length ? r.map(x => `<a href="${x.href}"><b>${R.esc(x.title)}</b><small>${R.esc(x.page)}</small>${x.text ? `<span>${R.esc(x.text)}</span>` : ''}</a>`).join('') : '<p>Нічого не знайдено</p>';
     }, 120);
   });
+  const step = x => x.children.length > 1 ? Math.abs(x.children[1].offsetLeft - x.children[0].offsetLeft) || x.clientWidth : x.clientWidth;
+  document.addEventListener('scroll', e => {
+    const x = e.target; if (!x.classList?.contains('track')) return;
+    const c = x.parentNode.querySelector(':scope>.snav [data-count]'), n = x.children.length, end = x.scrollWidth - x.clientWidth;
+    if (c) c.textContent = `${x.scrollLeft >= end - 4 ? n : Math.min(n, Math.round(x.scrollLeft / step(x)) + 1)} / ${n}`;
+  }, true);
   document.addEventListener('keydown', e => {
     if (e.target.id === 'q' && e.key === 'Enter') { const a = $('#found a'); if (a) a.click(); }
     if (e.key === 'Escape' && $('#found')) { $('#found').hidden = true; closeMenu(); }
   });
   document.addEventListener('click', async e => {
-    const t = e.target.closest('[data-photo],[data-pdf],[data-lb],[data-filter],[data-save],#burger,#viewclose,a');
+    const t = e.target.closest('[data-photo],[data-pdf],[data-lb],[data-filter],[data-slide],[data-save],#burger,#viewclose,a');
     if (!e.target.closest('.searchbox') || (t && t.matches('#found a'))) { $('#found').hidden = true; }
     if (!t) { if (e.target === view) view.close(); return; }
     const d = t.dataset;
@@ -92,7 +100,11 @@
     else if (d.photo) { const [k, id, i] = d.photo.split('|'); lightbox(k, id, +i); }
     else if (d.pdf) openPdf(d.pdf, d.name);
     else if (d.lb) slide(+d.lb);
-    else if (d.filter) { S.filter[d.filter] = d.cat; draw(); [...document.querySelectorAll('[data-filter]')].find(b => b.dataset.cat === d.cat)?.focus({ preventScroll: true }); }
+    else if (d.slide) { // Гортання стрічки чи слайдера; після останнього знову перше
+      const x = t.closest('.roll').querySelector('.track'), w = step(x), end = x.scrollWidth - x.clientWidth, to = x.scrollLeft + d.slide * w;
+      x.scrollTo({ left: d.slide > 0 && x.scrollLeft >= end - 4 ? 0 : d.slide < 0 && x.scrollLeft <= 4 ? end : to, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
+    }
+    else if (d.filter) { S.filter[d.filter] = d.cat; draw(); [...document.querySelectorAll('[data-filter]')].find(b => b.dataset.filter === d.filter && b.dataset.cat === d.cat)?.focus({ preventScroll: true }); }
     else if (d.save && S.mode === 'single') {
       e.preventDefault();
       const dl = await window.claude?.use('downloads');
