@@ -43,7 +43,7 @@
     $('#ownerbar').hidden = false;
     if (OPEN) { $('#signout').onclick = GitStore.signOut; if (sessionStorage.edit) setEdit(true); }
   };
-  const setEdit = on => { S.edit = on; if (OPEN) on ? sessionStorage.edit = '1' : delete sessionStorage.edit; document.body.classList.toggle('editing', on); $('#edittoggle').innerHTML = on ? 'Завершити редагування' : R.icon('pencil') + 'Редагувати сайт'; $('#ownerhint').textContent = on ? 'Редактор 14. Натисніть «Змінити», «Додати» або порожнє місце' : OPEN ? 'Ви увійшли як власниця' : 'Ви бачите це, бо сайт ваш'; draw(); };
+  const setEdit = on => { S.edit = on; if (OPEN) on ? sessionStorage.edit = '1' : delete sessionStorage.edit; document.body.classList.toggle('editing', on); $('#edittoggle').innerHTML = on ? 'Завершити редагування' : R.icon('pencil') + 'Редагувати сайт'; $('#ownerhint').textContent = on ? 'Редактор 15. Натисніть «Змінити», «Додати» або порожнє місце' : OPEN ? 'Ви увійшли як власниця' : 'Ви бачите це, бо сайт ваш'; draw(); };
   $('#edittoggle').onclick = () => setEdit(!S.edit);
 
   /* Форма */
@@ -265,7 +265,7 @@
   const bar = (k, name) => { const o = D.v.st?.[k] || {}, e = R.esc, opt = (v, l, cur) => `<option value="${v}"${String(cur || '') === v ? ' selected' : ''}>${l}</option>`;
     return `<div class="look" data-look="${k}" role="group" aria-label="Оформлення: ${e(name)}">${RICH.includes(k) ? '<p class="scope" role="status"></p>' : ''}<div class="lookbar"><button type="button" class="fontbtn" data-fonts aria-expanded="false"><span>Шрифт</span></button><select data-st="s" aria-label="Розмір">${opt('', 'Розмір', o.s)}${SIZES.map(n => opt(String(n), n, o.s)).join('')}</select><button type="button" data-tog="b" aria-label="Жирний"><b>Ж</b></button><button type="button" data-tog="i" aria-label="Курсив"><i>К</i></button>${aligns(k)}<button type="button" data-pal aria-label="Колір" aria-expanded="false"><span class="dot"></span>Колір</button>${LONG.includes(k) ? '<button type="button" data-par>¶ Абзац</button><button type="button" data-ind title="Відступ першого слова">⇥ Відступ</button><button type="button" data-list="ul">• Список</button><button type="button" data-list="ol">1. Список</button>' : ''}${RICH.includes(k) ? `<button type="button" data-undo aria-label="Скасувати останню дію" title="Скасувати останню дію"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>` : ''}</div>
     <div class="fontlist" hidden></div><div class="swatches" hidden></div><p class="tip warn" role="status"></p></div>`; };
-  const targets = k => ed(k) ? [ed(k)] : k === 'cap' ? [...dlg.querySelectorAll('[data-cap]')] : k === 'link' ? [...dlg.querySelectorAll('[data-lab],#e-label')] : [$('#e-' + { category: 'cat' }[k]) || $('#e-' + k)].filter(Boolean);
+  const targets = k => ed(k) ? [ed(k)] : k === 'cap' ? [...dlg.querySelectorAll('[data-cap]')] : k === 'link' ? [...dlg.querySelectorAll('[data-lab],#e-label,#e-golabel')] : [$('#e-' + { category: 'cat' }[k]) || $('#e-' + k)].filter(Boolean);
   // Поле виглядає так, як текст буде на сторінці
   const preview = () => { paint(); looks(); };
   const looks = () => dlg.querySelectorAll('[data-look]').forEach(d => { const k = d.dataset.look, whole = D.v.st?.[k] || {}, o = current(k), bg = ground(k), dark = R.isDark(bg);
@@ -350,6 +350,7 @@
     const area = (k, label, rows) => `<label for="e-${k}">${e(label)}</label>${ed_(k, label, rows)}${bar(k, label)}`;
     dlg.innerHTML = `<form method="dialog" id="edform"><header><h2>${e(D.head)}</h2><button type="button" data-close aria-label="Закрити">${R.icon('x')}</button></header><div class="edbody">
     ${has('title') ? input('title', D.titleLabel || 'Назва') : ''}
+    ${D.disc ? `<h3>Матеріали на Google Диску</h3><label for="e-drive">Посилання на папку або файл</label><input id="e-drive" value="${e(v.links[0]?.url || '')}" placeholder="https://drive.google.com/…" inputmode="url"><label for="e-golabel">Напис на кнопці</label><input id="e-golabel" value="${e(v.links[0]?.label || R.GO)}" placeholder="${R.GO}">${bar('link', 'Напис на кнопці')}<p class="tip">На Google Диску відкрийте доступ «Усі, хто має посилання», інакше студенти не побачать матеріалів.</p>` : ''}
     ${has('sub') ? input('sub', 'Підзаголовок') : ''}
     ${D.cats ? `<label for="e-cat">Категорія</label><select id="e-cat">${D.cats.map(c => `<option${c === v.category ? ' selected' : ''}>${e(c)}</option>`).join('')}</select>${bar('category', 'Категорія')}` : ''}
     ${has('date') ? input('date', D.dateLabel || 'Дата (за бажанням)') : ''}
@@ -363,7 +364,7 @@
     ${D.placed && (v.photos.length || v.videos.length) ? `<h3>Розташування та поле навколо фото</h3>${D.one ? D.sided ? choose('side', 'Де стоїть текст', [['', 'Звичайне розташування'], ['left', 'Текст ліворуч, фото праворуч'], ['right', 'Текст праворуч, фото ліворуч']]) : '' : type === 'photo' ? '' : choose('pos', 'Де стоїть текст', [['', 'Звичайне розташування'], ['top', 'Над фото'], ['bottom', 'Під фото'], ['left', 'Збоку, ліворуч від фото'], ['right', 'Збоку, праворуч від фото']])}${colorRow('m', type === 'hero' ? 'Колір арки за фото' : 'Колір поля навколо фото')}${type === 'hero' ? '' : `<div class="cardsize"><label>Поля навколо фото: <output data-o="mp">${px(v.box?.mp)}</output><input type="range" data-mp min="0" max="100" step="2" value="${v.box?.mp ?? 14}"></label></div>`}` : ''}
     ${!D.one && D.placed && (v.photos.length || v.videos.length) ? `<h3>Підписи до фото й відео</h3>${bar('cap', 'Підписи')}${choose('capPos', 'Де стоїть підпис', [['', 'Під фото'], ['top', 'Над фото'], ['left', 'Збоку, ліворуч'], ['right', 'Збоку, праворуч']])}` : ''}
     ${has('files') ? `<h3>Документи</h3><ul class="edlist">${v.files.map((x, i) => row('files', i, `<span>${R.icon('file-text')} ${e(x.name)}</span>`)).join('')}</ul><label class="btn ghost up">${R.icon('file-text')}${OPEN ? 'Додати документ' : 'Додати PDF'}<input type="file" id="u-files" accept=".pdf${OPEN ? ',.doc,.docx,.ppt,.pptx,.xls,.xlsx' : ''}" multiple></label><p class="tip">${OPEN ? 'PDF, Word, PowerPoint або Excel до 25 МБ.' : 'Word і PowerPoint поки додавайте посиланням на Google Drive нижче.'}</p>` : ''}
-    ${has('links') ? `<h3>Посилання</h3><ul class="edlist">${v.links.map((x, i) => row('links', i, `<div class="lnk"><small>${e(x.url)}</small><input data-lab="${i}" value="${e(x.label)}" placeholder="Напис на кнопці" aria-label="Напис на кнопці"></div>`)).join('')}</ul><div class="addrow"><input id="e-url" placeholder="https://…" aria-label="Адреса посилання" inputmode="url"><input id="e-label" placeholder="Напис на кнопці" aria-label="Напис на кнопці"><button type="button" class="btn ghost" data-addlink>Додати</button></div>${bar('link', 'Написи на кнопках')}` : ''}
+    ${!D.disc && has('links') ? `<h3>Посилання</h3><ul class="edlist">${v.links.map((x, i) => row('links', i, `<div class="lnk"><small>${e(x.url)}</small><input data-lab="${i}" value="${e(x.label)}" placeholder="Напис на кнопці" aria-label="Напис на кнопці"></div>`)).join('')}</ul><div class="addrow"><input id="e-url" placeholder="https://…" aria-label="Адреса посилання" inputmode="url"><input id="e-label" placeholder="Напис на кнопці" aria-label="Напис на кнопці"><button type="button" class="btn ghost" data-addlink>Додати</button></div>${bar('link', 'Написи на кнопках')}` : ''}
     </div><footer><p id="e-status" role="status"></p><button type="button" class="btn ghost" data-close>Скасувати</button><button type="submit" class="btn">Зберегти</button></footer></form>`;
     for (const o of [sels, carets, hist]) for (const k in o) delete o[k];
     dlg.querySelectorAll('[data-rich]').forEach(x => paintRich(x, load(x.dataset.rich)));
@@ -371,14 +372,14 @@
   };
   const sync = () => { const v = D.v, g = id => $('#' + id); if (g('e-date')) v.date = g('e-date').value.trim();
     dlg.querySelectorAll('[data-rich]').forEach(el => { const k = el.dataset.rich, m = readRich(el), lead = m.text.length - m.text.trimStart().length, t = m.text.trim(), r = pack(m.st.slice(lead, lead + t.length), t), a = m.al.slice(m.text.slice(0, lead).split('\n').length - 1).slice(0, t.split('\n').length).map(x => x || '');
-      v[k] = t; const rt = v.rt ||= {}; if (r.length || a.some(Boolean) || /\*\*|__/.test(t)) rt[k] = { r, ...(a.some(Boolean) ? { a } : {}) }; else delete rt[k]; }); if (g('e-cat')) v.category = g('e-cat').value; dlg.querySelectorAll('[data-cap]').forEach(i => { const [k, n] = i.closest('[data-media]').dataset.media.split('|'); v[k][+n].caption = i.value.trim(); }); dlg.querySelectorAll('[data-media^="photos"] img').forEach(m => { const x = v.photos[+m.closest('[data-media]').dataset.media.split('|')[1]]; if (x && !x.w && m.naturalWidth) { x.w = m.naturalWidth; x.h = m.naturalHeight; } }); dlg.querySelectorAll('[data-lab]').forEach(i => v.links[+i.dataset.lab].label = i.value.trim()); D.pend = ['e-video', 'e-url', 'e-label'].map(i => g(i)?.value || ''); };
-  const redraw = () => { const y = $('.edbody')?.scrollTop || 0; form(); $('.edbody').scrollTop = y; ['e-video', 'e-url', 'e-label'].forEach((id, i) => { if ($('#' + id) && D.pend) $('#' + id).value = D.pend[i]; }); };
+      v[k] = t; const rt = v.rt ||= {}; if (r.length || a.some(Boolean) || /\*\*|__/.test(t)) rt[k] = { r, ...(a.some(Boolean) ? { a } : {}) }; else delete rt[k]; }); if (g('e-cat')) v.category = g('e-cat').value; dlg.querySelectorAll('[data-cap]').forEach(i => { const [k, n] = i.closest('[data-media]').dataset.media.split('|'); v[k][+n].caption = i.value.trim(); }); dlg.querySelectorAll('[data-media^="photos"] img').forEach(m => { const x = v.photos[+m.closest('[data-media]').dataset.media.split('|')[1]]; if (x && !x.w && m.naturalWidth) { x.w = m.naturalWidth; x.h = m.naturalHeight; } }); dlg.querySelectorAll('[data-lab]').forEach(i => v.links[+i.dataset.lab].label = i.value.trim()); D.pend = ['e-video', 'e-url', 'e-label', 'e-drive', 'e-golabel'].map(i => g(i)?.value || ''); };
+  const redraw = () => { const y = $('.edbody')?.scrollTop || 0; form(); $('.edbody').scrollTop = y; ['e-video', 'e-url', 'e-label', 'e-drive', 'e-golabel'].forEach((id, i) => { if ($('#' + id) && D.pend) $('#' + id).value = D.pend[i]; }); };
   const open = d => { D = d; for (const f of ['photos', 'videos', 'files', 'links']) D.v[f] ||= []; D.v.videos = D.v.videos.map(x => typeof x === 'string' ? { src: x } : x); form(); if (!dlg.open) dlg.showModal(); };
 
   const editItem = (key, it, isNew) => {
     const s = R.section(key), all = ['title', 'date', 'text', 'photos', 'videos', 'files', 'links'];
     const disc = s.type === 'catalog' && !it.parent, contact = s.type === 'contacts';
-    open({ key, isNew, v: clone(it), head: contact ? it.title : isNew ? 'Новий матеріал' : 'Змінити матеріал', cats: disc ? null : R.catsOf(s).length ? R.catsOf(s) : null,
+    open({ key, isNew, disc, v: clone(it), head: disc ? isNew ? 'Нова дисципліна' : 'Змінити дисципліну' : contact ? it.title : isNew ? 'Новий матеріал' : 'Змінити матеріал', cats: disc ? null : R.catsOf(s).length ? R.catsOf(s) : null,
       fields: contact ? ['title', 'text'] : s.type === 'chips' ? ['title'] : s.type === 'reviews' ? ['text', 'title', 'date', 'photos'] : disc ? ['title', 'text', 'links'] : all,
       titleLabel: disc || s.type === 'chips' ? 'Назва дисципліни' : s.type === 'reviews' ? 'Ім’я автора (за згодою)' : 'Назва',
       dateLabel: s.type === 'timeline' ? 'Рік або період' : s.type === 'reviews' ? 'Курс або група (за бажанням)' : '',
@@ -418,6 +419,7 @@
   const takePending = () => {
     const g = id => $('#' + id)?.value.trim() || ''; let bad = '';
     if (g('e-video')) { const u = https(g('e-video')); u ? D.v.videos.push({ src: u, size: 50 }) : bad = 'Перевірте посилання на відео.'; if (u) $('#e-video').value = ''; }
+    if ($('#e-drive')) { const w = https(g('e-drive')), u = /^https:\/\/[^\s\/]+\.[^\s\/.]{2,}(\/\S*)?$/.test(w) ? w : '', rest = D.v.links.slice(1); if (g('e-drive') && !u) bad = 'Перевірте посилання на Google Диск.'; else { if (u && u !== D.v.links[0]?.url) D.v.added = Date.now(); D.v.links = u ? [{ url: u, label: g('e-golabel') || R.GO }, ...rest] : rest; } }
     if (g('e-url')) { const u = https(g('e-url')); u ? D.v.links.push({ url: u, label: g('e-label') }) : bad = 'Перевірте адресу посилання.'; if (u) $('#e-url').value = $('#e-label').value = ''; }
     return bad;
   };
@@ -513,7 +515,6 @@
     else if (ed === 'slot') { const n = +t.dataset.slot, label = s.slots[n], v = { id: uid(), slot: n, title: ['timeline', 'gallery', 'reviews', 'docs'].includes(s.type) ? '' : label.split(':')[0] }; { const c = R.catsOf(s); if (c.length) v.category = c.includes(label) ? label : c[0]; } editItem(key, v, true); }
     else {
       if (ed === 'del') {
-        if (s.type === 'catalog' && s.items.some(i => i.parent === id)) return toast('Спочатку видаліть матеріали цієї дисципліни.');
         if (armed !== t) { armed = t; t.classList.add('sure'); t.lastChild.textContent = 'Точно видалити?'; return; }
         armed = null;
       }
