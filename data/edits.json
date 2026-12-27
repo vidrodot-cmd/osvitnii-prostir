@@ -202,7 +202,8 @@
     "date": "",
     "box": {
      "line": "#656a32",
-     "fr": "dashed"
+     "fr": "dashed",
+     "or": "c4"
     },
     "rt": {
      "text": {
