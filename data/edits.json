@@ -555,9 +555,9 @@
   "view": "slider",
   "win": {
    "g": 0,
-   "p": 0
+   "p": 58
   },
-  "look": ""
+  "look": "card"
  },
  "experience--timeline": {
   "title": "Заголовок",
