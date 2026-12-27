@@ -6,9 +6,11 @@
   const OPEN = S.mode === 'multi', MB = OPEN ? 25 : 32; // відкритий сайт на GitHub чи сторінка в Claude
   const clone = x => JSON.parse(JSON.stringify(x));
   const uid = () => 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-  const FIELDS = ['title', 'sub', 'text', 'quote', 'after', 'photos', 'items', 'hiddenSlots', 'touched', 'st', 'box', 'side', 'rt'];
+  const FIELDS = ['title', 'sub', 'text', 'quote', 'after', 'photos', 'items', 'hiddenSlots', 'touched', 'st', 'box', 'side', 'rt', 'card'];
   const doc = key => db.doc('sections/' + key.replace('/', '--'));
   const apply = docs => {
+    // Картинка, яку вже додано до розділу, що змінив місце, переходить у новий
+    for (const p of SITE.pages) for (const x of p.sections) if (x.photosFrom && !x.photos?.length) { const old = docs.find(d => d.id === `${p.id}--${x.photosFrom}`)?.data().photos; if (old?.length) x.photos = clone(old).map(({ fmt, ...q }) => q); }
     const site = clone(SITE);
     for (const d of docs) { const [p, s] = d.id.split('--'), sec = site.pages.find(x => x.id === p)?.sections.find(x => x.id === s); if (sec) { const v = clone(d.data()); for (const f of FIELDS) if (f in v) sec[f] = v[f]; } }
     S.site = site; draw();
@@ -41,7 +43,7 @@
     $('#ownerbar').hidden = false;
     if (OPEN) { $('#signout').onclick = GitStore.signOut; if (sessionStorage.edit) setEdit(true); }
   };
-  const setEdit = on => { S.edit = on; if (OPEN) on ? sessionStorage.edit = '1' : delete sessionStorage.edit; document.body.classList.toggle('editing', on); $('#edittoggle').innerHTML = on ? 'Завершити редагування' : R.icon('pencil') + 'Редагувати сайт'; $('#ownerhint').textContent = on ? 'Редактор 10. Натисніть «Змінити», «Додати» або порожнє місце' : OPEN ? 'Ви увійшли як власниця' : 'Ви бачите це, бо сайт ваш'; draw(); };
+  const setEdit = on => { S.edit = on; if (OPEN) on ? sessionStorage.edit = '1' : delete sessionStorage.edit; document.body.classList.toggle('editing', on); $('#edittoggle').innerHTML = on ? 'Завершити редагування' : R.icon('pencil') + 'Редагувати сайт'; $('#ownerhint').textContent = on ? 'Редактор 11. Натисніть «Змінити», «Додати» або порожнє місце' : OPEN ? 'Ви увійшли як власниця' : 'Ви бачите це, бо сайт ваш'; draw(); };
   $('#edittoggle').onclick = () => setEdit(!S.edit);
 
   /* Форма */
@@ -276,6 +278,7 @@
     d.querySelector('[data-tog=b]').setAttribute('aria-pressed', o.b === '700'); d.querySelector('[data-tog=i]').setAttribute('aria-pressed', o.i === '1');
     d.querySelectorAll('[data-color]').forEach(b => b.setAttribute('aria-pressed', b.dataset.color === o.c)); d.querySelectorAll('[data-align]').forEach(b => b.setAttribute('aria-pressed', b.dataset.align === o.a)); if (LONG.includes(k) && ed(k)) d.querySelector('[data-ind]').setAttribute('aria-pressed', indented(k)); syncWheel(d, o.c); });
   const paint = () => { dlg.querySelectorAll('[data-box]').forEach(d => { const c = R.col(D.v, d.dataset.box); d.querySelector('.dot').style.background = c || 'linear-gradient(135deg,#fff 46%,#813b3d 47% 53%,#fff 54%)'; d.querySelector('small').textContent = c ? BOXC[c] || Object.assign({}, ...Object.values(SETS))[c] || c : 'як було'; syncWheel(d, c); d.querySelectorAll('[data-color]').forEach(b => b.setAttribute('aria-pressed', b.dataset.color === c)); });
+    showCard();
     dlg.querySelectorAll('.stage').forEach(x => x.style.background = R.col(D.v, 'm') || R.col(D.v, 'bg') || '#fff'); };
   const setLook = (k, f, val) => {
     if (onSel(k, (m, a, z) => { if (f === 'a') { const n = p => m.text.slice(0, p).split('\n').length - 1; for (let i = n(a); i <= n(z - 1); i++) m.al[i] = withIn(val, hasIn(m.al[i])); } else for (let i = a; i < z; i++) if (m.text[i] !== '\n') val ? m.st[i][f] = val : delete m.st[i][f]; })) return;
@@ -284,16 +287,24 @@
   const toggle = (k, f) => { live(); const o = current(k), base = D.v.st?.[k] || {}, heavy = k === 'title' && !D.section;
     if (f === 'b') return setLook(k, 'b', (o.b || (heavy ? '700' : '400')) === '700' ? (sels[k] && !heavy && base.b !== '700' ? '' : '400') : '700');
     setLook(k, 'i', o.i === '1' ? (sels[k] && base.i === '1' ? '0' : '') : '1'); };
-  const FMT = { '': 'Як є, без обрізання', '16:9': '16:9, горизонтальне', '9:16': '9:16, вертикальне', '4:3': '4:3', '3:4': '3:4', '1:1': '1:1, квадрат' };
+  const FMT = { '': 'Як є, без обрізання', 'own': 'Своя ширина й висота', '16:9': '16:9, горизонтальне', '9:16': '9:16, вертикальне', '4:3': '4:3', '3:4': '3:4', '1:1': '1:1, квадрат' };
   const sizeText = n => n === 100 ? 'на всю ширину' : `${n}% ширини`;
+  const hpOf = (x, video) => Math.round(100 / (R.ratioOf(x, video) || (video ? 16 / 9 : 4 / 3)));
   // Один рядок списку фото чи відео: зразок на «сторінці», формат, повзунець, підпис
   const mediaRow = (kind, x, i) => { const e = R.esc, n = R.sizeOf(x), video = kind === 'videos', hero = R.section(D.key).type === 'hero';
     return `<li class="mrow" data-media="${kind}|${i}">${hero ? R.img(x) : `<div class="stage"><div class="mock">${video ? `<div class="vid">${R.icon('play')}<span>${e(x.name || R.srcOf(x))}</span></div>` : R.img(x)}</div></div>
       <label>Формат<select data-m="fmt">${Object.entries(FMT).map(([v, l]) => `<option value="${v}"${(x.fmt || '') === v ? ' selected' : ''}>${video && !v ? 'Автоматично' : l}</option>`).join('')}</select></label>
       <label class="fit"${x.fmt ? '' : ' hidden'}><input type="checkbox" data-fit${x.fit === 'in' ? ' checked' : ''}>Показати ${video ? 'відео' : 'фото'} цілим, з полями по краях</label>
-      <label${R.gridOf(D.v) ? ' hidden' : ''}>Розмір на комп’ютері: <output>${sizeText(n)}</output><input type="range" data-m="size" min="25" max="100" step="5" value="${n}"></label>`}
+      <label${R.gridOf(D.v) ? ' hidden' : ''}>Ширина на комп’ютері: <output data-o="size"></output><input type="range" data-m="size" min="10" max="100" step="5" value="${n}"></label>
+      <label>Висота: <output data-o="hp"></output><input type="range" data-m="hp" min="10" max="200" step="5" value="${hpOf(x, video)}"></label>`}
       ${D.one ? '' : `<input data-cap value="${e(x.caption)}" placeholder="Підпис до ${video ? 'відео' : 'фото'}" aria-label="Підпис">`}
       <div class="mtools"><button type="button" class="textbtn" data-rm="${kind}|${i}">Прибрати ${video ? 'відео' : 'фото'}</button>${D.one || D.v[kind].length < 2 ? '' : `<span><button type="button" data-mv="${kind}|${i}|-1" aria-label="Поставити раніше"${i ? '' : ' disabled'}>${R.icon('arrow-up')}</button><button type="button" data-mv="${kind}|${i}|1" aria-label="Поставити пізніше"${i < D.v[kind].length - 1 ? '' : ' disabled'}>${R.icon('arrow-down')}</button></span>`}</div></li>`; };
+  // Ширина, висота й місце самої вкладки
+  const cardSize = () => { const c = R.cardOf(D.v); return `<div class="cardsize"><label>Ширина вкладки: <output data-c="w"></output><input type="range" data-card="w" min="20" max="100" step="5" value="${c.w || 100}"></label><label>Висота вкладки: <output data-c="h"></output><input type="range" data-card="h" min="0" max="1000" step="20" value="${c.h}"></label>
+      <label>Де стоїть вкладка<select data-card="a">${[['', 'Звичайне місце'], ['left', 'Ліворуч'], ['center', 'Посередині'], ['right', 'Праворуч']].map(([v, l]) => `<option value="${v}"${c.a === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
+      <div class="cardpre" aria-hidden="true"><div></div></div><p class="tip">Розмір діє на комп’ютері та планшеті. На телефоні вкладка займає всю ширину. Нижчою за свій вміст вона не стане.</p><button type="button" class="textbtn" data-cardreset>Звичайний розмір</button></div>`; };
+  const showCard = () => { const x = dlg.querySelector('.cardpre>div'); if (!x) return; const c = R.cardOf(D.v); dlg.querySelector('[data-c=w]').textContent = c.w ? `${c.w}%` : 'звичайна'; dlg.querySelector('[data-c=h]').textContent = c.h ? `від ${c.h} пікселів` : 'за вмістом';
+    x.style.cssText = `width:${c.w || 100}%;height:${Math.max(26, c.h / 5)}px;background:${R.col(D.v, 'bg') || '#fff'};border-color:${R.col(D.v, 'line') || '#b9a99c'};margin-left:${{ center: 'auto', right: 'auto' }[c.a || (D.section ? 'center' : '')] || 0};margin-right:${(c.a || (D.section ? 'center' : '')) === 'center' ? 'auto' : 0}`; };
   // Вибір макета для кількох фото та його зразок
   const LAYS = [['', 'За розміром фото', [[5, 5], [7, 3]]], ['2', '2 в ряд', [[1, 1], [1, 1]]], ['3', '3 в ряд', [[1, 1, 1], [1, 1, 1]]], ['4', '4 в ряд', [[1, 1, 1, 1], [1, 1, 1, 1]]], ['5', '5 в ряд', [[1, 1, 1, 1, 1], [1, 1, 1, 1, 1]]], ['lead', 'Одне велике, решта в ряд', [[1], [1, 1, 1]]], ['strip', 'Стрічка, гортати вбік', [[3, 3, 3, 1]]]];
   const layouts = () => { const v = D.v, now = R.gridOf(v), mob = String(R.mobOf(v));
@@ -302,10 +313,10 @@
       ${now === 'strip' ? '' : `<p class="lab">На телефоні</p><div class="lays mobs" role="group" aria-label="На телефоні">${[1, 2, 3].map(n => `<button type="button" data-mob="${n}" aria-pressed="${mob === String(n)}">${n} в ряд</button>`).join('')}</div>`}</div>`; };
   const showLayout = () => { const x = dlg.querySelector('.laypre'); if (!x) return; x.innerHTML = R.gallery('', { ...D.v, pos: '', box: { m: D.v.box?.m } }); x.querySelectorAll('video,iframe,.videolink').forEach(n => { const d = document.createElement('div'); d.className = 'vid'; d.innerHTML = R.icon('play'); n.replaceWith(d); }); };
   const mock = () => { dlg.querySelectorAll('[data-media]').forEach(li => { const [k, i] = li.dataset.media.split('|'), x = D.v[k][+i], m = li.querySelector('.mock'); if (!m) return;
-    const q = R.ratioOf(x, k === 'videos') || (k === 'videos' ? 16 / 9 : 0); m.style.width = R.sizeOf(x) + '%'; m.style.aspectRatio = R.RATIO[x.fmt] || (k === 'videos' ? q : 'auto'); { const im = m.querySelector('img'); if (im) im.style.objectFit = x.fmt && x.fit === 'in' ? 'contain' : 'cover'; } li.querySelector('.fit').hidden = !x.fmt; li.querySelector('output').textContent = sizeText(R.sizeOf(x)); }); showLayout(); };
+    const q = R.ratioOf(x, k === 'videos') || (k === 'videos' ? 16 / 9 : 0); m.style.width = R.sizeOf(x) + '%'; m.style.aspectRatio = R.fixedOf(x) || (k === 'videos' ? q : 'auto'); { const im = m.querySelector('img'); if (im) im.style.objectFit = x.fmt && x.fit === 'in' ? 'contain' : 'cover'; } li.querySelector('.fit').hidden = !x.fmt; li.querySelector('[data-o=size]').textContent = sizeText(R.sizeOf(x)); li.querySelector('[data-o=hp]').textContent = x.fmt === 'own' ? `${x.hp || 60}% від ширини` : 'як у вибраному форматі'; li.querySelector('[data-m=fmt]').value = x.fmt || ''; const hr = li.querySelector('[data-m=hp]'); if (document.activeElement !== hr) hr.value = hpOf(x, k === 'videos'); }); showLayout(); };
   const form = () => {
     const v = D.v, e = R.esc, type = R.section(D.key).type;
-    D.framed = !D.section || ['text', 'after'].some(k => has(k) && (k === 'text' || v[k])); D.placed = has('photos') && type !== 'reviews'; D.sided = ['hero', 'split'].includes(type);
+    D.framed = !D.section || ['text', 'after'].some(k => has(k) && (k === 'text' || v[k])); if (type === 'photo') D.framed = true; D.sizable = D.section ? type === 'photo' : !['tiles', 'chips', 'contacts'].includes(type); D.placed = has('photos') && type !== 'reviews'; D.sided = ['hero', 'split'].includes(type);
     const ed_ = (k, label, rows) => RICH.includes(k) ? `<div class="rich" id="e-${k}" data-rich="${k}" contenteditable="true" role="textbox" aria-multiline="${rows > 1}" aria-label="${e(label)}" spellcheck="true" style="--rows:${rows}"></div>` : '';
     const input = (k, label, id = k) => `<label for="e-${id}">${e(label)}</label>${ed_(k, label, 1) || `<input id="e-${id}" value="${e(v[k])}">`}${bar(k, label)}`;
     const area = (k, label, rows) => `<label for="e-${k}">${e(label)}</label>${ed_(k, label, rows)}${bar(k, label)}`;
@@ -317,7 +328,7 @@
     ${has('text') ? area('text', D.textLabel || 'Опис', 7) + '<p class="tip">Виділіть слова або рядок, і шрифт, розмір, «Ж», «К», колір та вирівнювання змінять лише їх. Enter або «¶ Абзац» починає новий абзац із відступом першого слова, «⇥ Відступ» додає або прибирає сам відступ. Shift+Enter переносить рядок без відступу. «Список» ділить виділене на пункти.</p>' : ''}
     ${has('quote') ? area('quote', 'Цитата', 3) : ''}
     ${has('after') ? area('after', 'Текст під картками', 4) : ''}
-    ${D.framed ? `<h3>Рамка, на якій стоїть текст</h3>${colorRow('bg', 'Колір картки')}${colorRow('line', 'Колір рамки')}` : ''}
+    ${D.framed ? `<h3>${D.sizable ? 'Вкладка: колір і розмір' : 'Рамка, на якій стоїть текст'}</h3>${colorRow('bg', D.sizable ? 'Колір вкладки' : 'Колір картки')}${colorRow('line', 'Колір рамки')}${D.sizable ? cardSize() : ''}` : ''}
     ${!D.one && D.placed && v.photos.length + v.videos.length > 1 ? layouts() : ''}
     ${has('photos') ? `<h3>${D.one ? 'Фото розділу' : 'Фотографії'}</h3><ul class="edlist">${v.photos.map((p, i) => mediaRow('photos', p, i)).join('')}</ul><label class="btn ghost up">${R.icon('image')}${D.one && v.photos.length ? 'Замінити фото' : D.one ? 'Вибрати фото' : 'Додати фото'}<input type="file" id="u-photos" accept="image/*"${D.one ? '' : ' multiple'}></label>${D.one ? '' : '<p class="tip">Можна вибрати кілька фото одразу. Коли їх два або більше, вище з’явиться вибір макета: 2, 3, 4 чи 5 в ряд, одне велике або стрічка.</p>'}` : ''}
     ${has('videos') ? `<h3>Відео</h3><ul class="edlist">${v.videos.map((x, i) => mediaRow('videos', x, i)).join('')}</ul><div class="addrow"><input id="e-video" placeholder="Посилання на YouTube чи інше відео" aria-label="Посилання на відео" inputmode="url"><button type="button" class="btn ghost" data-addvideo>Додати</button></div><label class="btn ghost up">${R.icon('play')}Завантажити відео з пристрою<input type="file" id="u-videos" accept="video/*"></label><p class="tip">З пристрою можна додати відео до ${MB} МБ. Довші краще розмістити на YouTube і вставити посилання.</p>` : ''}
@@ -346,7 +357,7 @@
       textLabel: contact ? it.title : s.type === 'reviews' ? 'Текст відгуку' : 'Опис' });
   };
   const editTile = (key, id) => { const o = (R.section(key).items || []).find(x => x.id === id); open({ key, head: 'Картка розділу', v: { id, text: '', ...clone(o || {}), title: o?.title || R.page(id).name }, fields: ['title', 'text'], textLabel: 'Короткий опис (за бажанням)' }); };
-  const editSection = key => { const s = R.section(key); open({ key, section: 1, one: 1, head: s.title, titleLabel: 'Заголовок', v: { title: s.title, sub: s.sub, quote: s.quote, after: s.after, text: s.text || '', st: clone(s.st || {}), rt: clone(s.rt || {}), box: clone(s.box || {}), side: s.side || '', photos: clone(s.photos || []) }, fields: ['tiles', 'news', 'chips', 'contacts'].includes(s.type) ? ['title'] : ['title', 'text', ...['sub', 'quote', 'after'].filter(k => k in s), ...(['hero', 'split', 'timeline'].includes(s.type) ? ['photos'] : [])], textLabel: 'Текст розділу' }); };
+  const editSection = key => { const s = R.section(key); open({ key, section: 1, one: 1, head: s.title || 'Картинка', titleLabel: s.type === 'photo' ? 'Заголовок (за бажанням)' : 'Заголовок', v: { card: clone(s.card || {}), title: s.title, sub: s.sub, quote: s.quote, after: s.after, text: s.text || '', st: clone(s.st || {}), rt: clone(s.rt || {}), box: clone(s.box || {}), side: s.side || '', photos: clone(s.photos || []) }, fields: ['tiles', 'news', 'chips', 'contacts'].includes(s.type) ? ['title'] : ['title', 'text', ...['sub', 'quote', 'after'].filter(k => k in s), ...(['hero', 'split', 'timeline', 'photo'].includes(s.type) ? ['photos'] : [])], textLabel: s.type === 'photo' ? 'Текст під картинкою (за бажанням)' : 'Текст розділу' }); };
 
   // Зменшує фото з телефона до розумного розміру
   const shrink = async f => {
@@ -368,7 +379,7 @@
         const data = kind === 'photos' ? await shrink(f) : f, r = await assets.upload(data, f.name), src = OPEN ? r.url : '/_blob/' + r.id;
         if (D !== mine) { assets.delete(OPEN ? src : r.id).catch(() => {}); continue; }
         sync();
-        if (kind === 'photos') { if (D.one) D.v.photos = []; D.v.photos.push({ src, caption: '', ...(data.w ? { w: data.w, h: data.h } : {}), ...(D.one ? {} : { size: 50 }) }); } else D.v[kind].push({ src, name: f.name });
+        if (kind === 'photos') { if (D.one) D.v.photos = []; D.v.photos.push({ src, caption: '', ...(data.w ? { w: data.w, h: data.h } : {}), ...(R.section(D.key).type === 'photo' ? { size: 100 } : D.one ? {} : { size: 50 }) }); } else D.v[kind].push({ src, name: f.name });
       } catch (x) { err = x?.message || 'Не вдалося завантажити файл.'; }
     }
     busy--;
@@ -400,6 +411,7 @@
     if ('pal' in t.dataset) { const p = t.closest('.look').querySelector('.swatches'); if (!p.hsv) { picker(p); preview(); } p.hidden = !p.hidden; const fl = t.closest('.look').querySelector('.fontlist'); if (fl && !p.hidden) { fl.hidden = true; t.closest('.look').querySelector('[data-fonts]').setAttribute('aria-expanded', false); } return t.setAttribute('aria-expanded', !p.hidden); }
     if ('reset' in t.dataset) { if (onSel(k, (m, a, z) => { for (let i = a; i < z; i++) m.st[i] = {}; const n = p => m.text.slice(0, p).split('\n').length - 1; for (let i = n(a); i <= n(z - 1); i++) m.al[i] = ''; })) return; sync(); if (D.v.rt) delete D.v.rt[k]; delete D.v.st?.[k]; return redraw(); }
     if ('close' in t.dataset) dlg.close();
+    else if ('cardreset' in t.dataset) { sync(); D.v.card = {}; redraw(); }
     else if ('lay' in t.dataset) { sync(); D.v.grid = t.dataset.lay; redraw(); dlg.querySelector(`[data-lay="${t.dataset.lay}"]`)?.focus({ preventScroll: true }); }
     else if (t.dataset.mob) { sync(); D.v.mob = t.dataset.mob; redraw(); dlg.querySelector(`[data-mob="${t.dataset.mob}"]`)?.focus({ preventScroll: true }); }
     else if (t.dataset.mv) { sync(); const [k, i, n] = t.dataset.mv.split('|'), a = D.v[k]; a.splice(+i + +n, 0, a.splice(+i, 1)[0]); redraw(); }
@@ -431,7 +443,7 @@
     else if (e.inputType === 'historyUndo') { e.preventDefault(); undo(el.dataset.rich); }
     else { const k = el.dataset.rich, now = Date.now(); if (now - (el.kept || 0) > 1200 || /^delete/.test(e.inputType) && sels[k]) keep(k); el.kept = now; } });
   dlg.addEventListener('keydown', e => { if (e.key === 'Enter' && 'hex' in e.target.dataset) return e.preventDefault(); const el = e.target.closest?.('[data-rich]'); if (el && (e.ctrlKey || e.metaKey) && !e.shiftKey && e.code === 'KeyZ') { e.preventDefault(); undo(el.dataset.rich); } });
-  dlg.addEventListener('input', e => { const { st, m, v: opt } = e.target.dataset; if (opt) D.v[opt] = e.target.value; if ('val' in e.target.dataset) { const p = e.target.closest('.swatches'); p.hsv.v = e.target.value / 100; p.lit = true; paintColor(e.target, p); } if ('hex' in e.target.dataset) { const x = e.target.value.trim().replace(/^#?/, '#').toLowerCase(); if (/^#[0-9a-f]{6}$/.test(x)) useColor(e.target, x); } if ('fit' in e.target.dataset) { const [k, i] = e.target.closest('[data-media]').dataset.media.split('|'); D.v[k][+i].fit = e.target.checked ? 'in' : ''; mock(); } if (st) setLook(e.target.closest('[data-look]').dataset.look, st, e.target.value); if (m) { const [k, i] = e.target.closest('[data-media]').dataset.media.split('|'); D.v[k][+i][m] = m === 'size' ? +e.target.value : e.target.value; mock(); } });
+  dlg.addEventListener('input', e => { const { st, m, v: opt } = e.target.dataset; if (opt) D.v[opt] = e.target.value; const cs = e.target.dataset.card; if (cs) { const c = D.v.card ||= {}; if (e.target.value && e.target.value !== '0') c[cs] = cs === 'a' ? e.target.value : +e.target.value; else delete c[cs]; showCard(); } if ('val' in e.target.dataset) { const p = e.target.closest('.swatches'); p.hsv.v = e.target.value / 100; p.lit = true; paintColor(e.target, p); } if ('hex' in e.target.dataset) { const x = e.target.value.trim().replace(/^#?/, '#').toLowerCase(); if (/^#[0-9a-f]{6}$/.test(x)) useColor(e.target, x); } if ('fit' in e.target.dataset) { const [k, i] = e.target.closest('[data-media]').dataset.media.split('|'); D.v[k][+i].fit = e.target.checked ? 'in' : ''; mock(); } if (st) setLook(e.target.closest('[data-look]').dataset.look, st, e.target.value); if (m) { const [k, i] = e.target.closest('[data-media]').dataset.media.split('|'); const x = D.v[k][+i]; if (m === 'hp') { x.fmt = 'own'; x.hp = +e.target.value; } else if (m === 'fmt' && e.target.value === 'own') { x.hp = hpOf(x, k === 'videos'); x.fmt = 'own'; } else x[m] = m === 'size' ? +e.target.value : e.target.value; mock(); } });
   dlg.addEventListener('close', () => { if (!picking) D = null; });
   dlg.addEventListener('submit', async e => {
     e.preventDefault();
@@ -444,7 +456,7 @@
     st.textContent = 'Зберігаю…'; const b = e.submitter || dlg.querySelector('[type=submit]'); b.disabled = true;
     try {
       await change(key, s => {
-        if (section) { if (v.title) s.title = v.title; s.st = v.st; s.rt = v.rt; s.box = v.box; s.side = v.side; for (const k of D.fields) if (['text', 'sub', 'quote', 'after'].includes(k)) s[k] = v[k]; if (['hero', 'split', 'timeline'].includes(type)) s.photos = v.photos; s.touched = true; return; }
+        if (section) { if (v.title || type === 'photo') s.title = v.title; if (type === 'photo') s.card = v.card; s.st = v.st; s.rt = v.rt; s.box = v.box; s.side = v.side; for (const k of D.fields) if (['text', 'sub', 'quote', 'after'].includes(k)) s[k] = v[k]; if (['hero', 'split', 'timeline', 'photo'].includes(type)) s.photos = v.photos; s.touched = true; return; }
         const i = s.items.findIndex(x => x.id === v.id);
         i >= 0 ? s.items[i] = v : s.items.push(Object.assign(v, { added: Date.now() }));
       });

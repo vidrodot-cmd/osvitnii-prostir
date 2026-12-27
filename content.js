@@ -17,7 +17,7 @@ var SITE = {
         cta: ['materials', 'Перейти до методичних матеріалів'] },
       { id: 'sections', type: 'tiles', title: 'Основні розділи сайту' },
       { id: 'news', type: 'news', title: 'Останні оновлення та новини', columns: [
-        { title: 'Професійні досягнення', page: 'about', from: ['about/awards', 'methodist/certificates', 'education/docs', 'experience/awards'], empty: 'Тут з’являтимуться нові нагороди та сертифікати.' },
+        { title: 'Професійні досягнення', page: 'about', from: ['about/awards', 'methodist/certificates', 'education/docs', 'experience/awards', 'experience/publications'], empty: 'Тут з’являтимуться нові нагороди та сертифікати.' },
         { title: 'Нові методичні матеріали', page: 'materials', from: ['materials/catalog'], empty: 'Тут з’являтимуться нові методичні розробки.' },
         { title: 'Студентські проєкти', page: 'students', from: ['students/items'], empty: 'Тут з’являтимуться проєкти та досягнення студентів.' },
         { title: 'Останні заходи', page: 'upbringing', from: ['upbringing/items', 'commission/events'], empty: 'Тут з’являтимуться нові заходи.' } ] },
@@ -99,8 +99,9 @@ var SITE = {
       { id: 'intro', type: 'split', h1: true, title: 'Професійний досвід', photos: [{ src: 'portrait-experience.jpg', caption: 'Катерина Володимирівна Клименко за столом' }], items: [
         { id: 'x1', title: 'Місце роботи', text: 'ВСП «Гірничий фаховий коледж КНУ»' },
         { id: 'x2', title: 'Посади', text: '- Методист\n- Голова циклової комісії\n- Викладач економіки, менеджменту, маркетингу та логістики\n- Класний керівник' } ], slots: ['Педагогічний та професійний стаж'], keepSlots: true },
-      { id: 'timeline', type: 'timeline', title: 'Хронологія професійного досвіду', slots: ['Період роботи / посада', 'Період роботи / посада'] },
-      { id: 'awards', type: 'docs', title: 'Професійні нагороди, грамоти та подяки', slots: ['Нагороди', 'Грамоти', 'Подяки', 'Сертифікати'], cats: ['Нагороди', 'Грамоти', 'Подяки', 'Сертифікати'] }
+      { id: 'awards', type: 'docs', title: 'Сертифікати про підвищення кваліфікації', slots: ['Нагороди', 'Грамоти', 'Подяки', 'Сертифікати'], cats: ['Нагороди', 'Грамоти', 'Подяки', 'Сертифікати'] },
+      { id: 'photo', type: 'photo', title: '', photosFrom: 'timeline' },
+      { id: 'publications', type: 'docs', title: 'Сертифікати про публікацію', slots: ['Сертифікат про публікацію', 'Сертифікат про публікацію', 'Сертифікат про публікацію'] }
     ] },
 
     { id: 'materials', name: 'Навчально-методична діяльність', icon: 'library', sections: [
