@@ -533,7 +533,7 @@
    {
     "id": "xmy6gk1hnfwug",
     "title": "Школа для всіх",
-    "category": "Нагороди",
+    "category": "Сертифікати",
     "photos": [
      {
       "src": "uploads/my6gkqit75un.jpg",
@@ -549,7 +549,8 @@
     "date": "",
     "rt": {},
     "text": "",
-    "added": 1798412855047
+    "added": 1798412855047,
+    "grid": "slider"
    }
   ],
   "touched": true,
