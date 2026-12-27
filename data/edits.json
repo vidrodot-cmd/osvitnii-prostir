@@ -403,7 +403,10 @@
     "files": [],
     "links": [],
     "date": "",
-    "rt": {}
+    "rt": {},
+    "box": {
+     "bg": "#813b3d"
+    }
    }
   ],
   "hiddenSlots": [
