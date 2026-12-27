@@ -1071,11 +1071,23 @@
     "added": 1798328649451,
     "st": {
      "title": {
-      "a": "center"
+      "a": "center",
+      "c": "#5c2a2c"
+     },
+     "date": {
+      "c": "#5c2a2c"
+     },
+     "text": {
+      "c": "#7f1b00"
      }
     },
     "box": {
-     "bg": "#d5ada5"
+     "bg": "#f3d9d3",
+     "line": "#5c2a2c",
+     "oc": "#5c2a2c",
+     "fr": "thin",
+     "or": "b4",
+     "os": 80
     }
    }
   ]
