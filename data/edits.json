@@ -552,11 +552,12 @@
   "rt": {},
   "per": "",
   "perMob": "",
-  "view": "one",
+  "view": "tabs",
   "win": {
    "g": 0,
    "p": 0
-  }
+  },
+  "look": ""
  },
  "experience--timeline": {
   "title": "Заголовок",
