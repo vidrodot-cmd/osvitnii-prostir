@@ -221,3 +221,9 @@ main :is(p,ul,ol)+:is(p,ul,ol):not([class]){margin-top:14px}main p+p.tight{margi
 .grid:has(>.cw){display:flex;flex-wrap:wrap}.grid:has(>.cw)>*{flex:1 1 calc(33.33% - 12px)}.c2:has(>.cw)>*{flex-basis:calc(50% - 9px)}.c4:has(>.cw)>*,.docs:has(>.cw)>*{flex:0 1 calc(25% - 13.5px)}.c5:has(>.cw)>*{flex-basis:calc(20% - 14.4px)}
 .grid:has(>.mcard)>.cw.cw,.grid:has(>.cw)>.cw.cw{flex:0 0 calc(var(--cw)*1% - 18px*(1 - var(--cw)/100));width:auto}}
 .cardsize{margin-top:12px}.cardsize label{display:block;font-size:15px;font-weight:600;margin-top:8px}.cardpre{margin-top:10px;padding:8px;border:1px dashed #b9a99c;border-radius:8px;background:var(--porcelain)}.cardpre>div{border:2px solid;border-radius:6px}
+/* Шаблон розділу: скільки матеріалів у ряд */
+.per.per.per.per.per{display:grid;gap:18px;grid-template-columns:repeat(var(--pn),minmax(0,1fr))}.per>*{min-width:0}.per>.wide.slot{grid-column:1/-1}.per .media .m:only-child{width:100%}.per:is(.per-3,.per-4,.per-5,.per-chess) .beside{display:flex;flex-direction:column}.per .beside>*{width:100%}
+.per.per.per.per>.cw.cw{width:calc(var(--cw)*1%)}.resources.per>article{align-content:start}.resources.per>article>*{flex:1 1 100%}
+@media(min-width:1081px){.per-chess>:nth-child(3n+1){grid-column:1}.per-chess>:nth-child(3n+2){grid-column:3}.per-chess>:nth-child(3n){grid-column:2}}
+@media(min-width:721px) and (max-width:1080px){.per.per.per.per.per{grid-template-columns:repeat(2,minmax(0,1fr))}.per-chess>:nth-child(odd){grid-column:1}.per-chess>:nth-child(even){grid-column:2}}
+@media(max-width:720px){.per.per.per.per.per{grid-template-columns:minmax(0,1fr)}.pm.pm.pm.pm.pm.pm{display:grid;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr))}.pm>*{min-width:0;overflow-wrap:anywhere}.pm>.wide.slot{grid-column:1/-1}.pm>.card{padding:12px}.pm .tools{flex-wrap:wrap}.per.per.per.per>.cw.cw{width:auto}}

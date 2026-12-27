@@ -6,7 +6,7 @@
   const OPEN = S.mode === 'multi', MB = OPEN ? 25 : 32; // відкритий сайт на GitHub чи сторінка в Claude
   const clone = x => JSON.parse(JSON.stringify(x));
   const uid = () => 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-  const FIELDS = ['title', 'sub', 'text', 'quote', 'after', 'photos', 'items', 'hiddenSlots', 'touched', 'st', 'box', 'side', 'rt', 'card'];
+  const FIELDS = ['title', 'sub', 'text', 'quote', 'after', 'photos', 'items', 'hiddenSlots', 'touched', 'st', 'box', 'side', 'rt', 'card', 'per', 'perMob'];
   const doc = key => db.doc('sections/' + key.replace('/', '--'));
   const apply = docs => {
     // Картинка, яку вже додано до розділу, що змінив місце, переходить у новий
@@ -43,7 +43,7 @@
     $('#ownerbar').hidden = false;
     if (OPEN) { $('#signout').onclick = GitStore.signOut; if (sessionStorage.edit) setEdit(true); }
   };
-  const setEdit = on => { S.edit = on; if (OPEN) on ? sessionStorage.edit = '1' : delete sessionStorage.edit; document.body.classList.toggle('editing', on); $('#edittoggle').innerHTML = on ? 'Завершити редагування' : R.icon('pencil') + 'Редагувати сайт'; $('#ownerhint').textContent = on ? 'Редактор 11. Натисніть «Змінити», «Додати» або порожнє місце' : OPEN ? 'Ви увійшли як власниця' : 'Ви бачите це, бо сайт ваш'; draw(); };
+  const setEdit = on => { S.edit = on; if (OPEN) on ? sessionStorage.edit = '1' : delete sessionStorage.edit; document.body.classList.toggle('editing', on); $('#edittoggle').innerHTML = on ? 'Завершити редагування' : R.icon('pencil') + 'Редагувати сайт'; $('#ownerhint').textContent = on ? 'Редактор 12. Натисніть «Змінити», «Додати» або порожнє місце' : OPEN ? 'Ви увійшли як власниця' : 'Ви бачите це, бо сайт ваш'; draw(); };
   $('#edittoggle').onclick = () => setEdit(!S.edit);
 
   /* Форма */
@@ -306,10 +306,16 @@
   const showCard = () => { const x = dlg.querySelector('.cardpre>div'); if (!x) return; const c = R.cardOf(D.v); dlg.querySelector('[data-c=w]').textContent = c.w ? `${c.w}%` : 'звичайна'; dlg.querySelector('[data-c=h]').textContent = c.h ? `від ${c.h} пікселів` : 'за вмістом';
     x.style.cssText = `width:${c.w || 100}%;height:${Math.max(26, c.h / 5)}px;background:${R.col(D.v, 'bg') || '#fff'};border-color:${R.col(D.v, 'line') || '#b9a99c'};margin-left:${{ center: 'auto', right: 'auto' }[c.a || (D.section ? 'center' : '')] || 0};margin-right:${(c.a || (D.section ? 'center' : '')) === 'center' ? 'auto' : 0}`; };
   // Вибір макета для кількох фото та його зразок
-  const LAYS = [['', 'За розміром фото', [[5, 5], [7, 3]]], ['2', '2 в ряд', [[1, 1], [1, 1]]], ['3', '3 в ряд', [[1, 1, 1], [1, 1, 1]]], ['4', '4 в ряд', [[1, 1, 1, 1], [1, 1, 1, 1]]], ['5', '5 в ряд', [[1, 1, 1, 1, 1], [1, 1, 1, 1, 1]]], ['lead', 'Одне велике, решта в ряд', [[1], [1, 1, 1]]], ['strip', 'Стрічка, гортати вбік', [[3, 3, 3, 1]]]];
-  const layouts = () => { const v = D.v, now = R.gridOf(v), mob = String(R.mobOf(v));
-    return `<div class="layouts"><h3>Макет розташування фото</h3><div class="lays" role="group" aria-label="Макет">${LAYS.map(([id, n, rows]) => `<button type="button" data-lay="${id}" aria-pressed="${now === id}"><span class="mini m-${id || 'own'}">${rows.map(w => `<i>${w.map(g => `<b style="flex:${g}"></b>`).join('')}</i>`).join('')}</span>${n}</button>`).join('')}</div>
-      <p class="tip">Так буде на комп’ютері:</p><div class="laypre"></div>
+  const LAYS = [['', 'За розміром фото', [[5, 5], [7, 3]]], ['2', '2 в ряд', [[1, 1], [1, 1]]], ['3', '3 в ряд', [[1, 1, 1], [1, 1, 1]]], ['4', '4 в ряд', [[1, 1, 1, 1], [1, 1, 1, 1]]], ['5', '5 в ряд', [[1, 1, 1, 1, 1], [1, 1, 1, 1, 1]]], ['chess', 'Шахматка', [[1, 0, 1], [0, 1, 0]]], ['lead', 'Одне велике, решта в ряд', [[1], [1, 1, 1]]], ['strip', 'Стрічка, гортати вбік', [[3, 3, 3, 1]]]];
+  const layBtns = (attr, list, now) => list.map(([id, n, rows]) => `<button type="button" data-${attr}="${id}" aria-pressed="${now === id}"><span class="mini m-${id || 'own'}">${rows.map(w => `<i>${w.map(g => `<b style="${g ? `flex:${g}` : 'flex:1;visibility:hidden'}"></b>`).join('')}</i>`).join('')}</span>${n}</button>`).join('');
+  // Скільки окремих матеріалів розділу стоїть у ряд
+  const perRow = () => { const v = D.v, s = { type: R.section(D.key).type, per: v.per, perMob: v.perMob }, m = R.perMob(s);
+    return `<div class="layouts"><h3>Шаблон: як стоять матеріали розділу</h3><div class="lays" role="group" aria-label="Шаблон розділу">${layBtns('per', LAYS.filter(x => !['lead', 'strip'].includes(x[0])).map(x => x[0] ? x : ['', 'Звичайний', x[2]]), R.perOf(s))}</div>
+      <p class="lab">На телефоні</p><div class="lays mobs" role="group" aria-label="На телефоні">${[1, 2].map(n => `<button type="button" data-perm="${n}" aria-pressed="${m === n}">${n} в ряд</button>`).join('')}</div>
+      <p class="tip">Шаблон діє на всі матеріали цього розділу: картки стають однаковими, а єдине фото займає всю ширину своєї картки. На планшеті в ряд стає по два.</p></div>`; };
+  const layouts = () => { const v = D.v, now = R.GRIDS.includes(v.grid) ? v.grid : '', mob = String(R.mobOf(v));
+    return `<div class="layouts"><h3>Шаблон: як стоять фото</h3><div class="lays" role="group" aria-label="Макет">${layBtns('lay', LAYS, now)}</div>
+      ${v.photos.length + v.videos.length > 1 ? '<p class="tip">Так буде на комп’ютері:</p><div class="laypre"></div>' : '<p class="tip">Шаблон запрацює, щойно в цьому матеріалі буде два фото або більше.</p>'}
       ${now === 'strip' ? '' : `<p class="lab">На телефоні</p><div class="lays mobs" role="group" aria-label="На телефоні">${[1, 2, 3].map(n => `<button type="button" data-mob="${n}" aria-pressed="${mob === String(n)}">${n} в ряд</button>`).join('')}</div>`}</div>`; };
   const showLayout = () => { const x = dlg.querySelector('.laypre'); if (!x) return; x.innerHTML = R.gallery('', { ...D.v, pos: '', box: { m: D.v.box?.m } }); x.querySelectorAll('video,iframe,.videolink').forEach(n => { const d = document.createElement('div'); d.className = 'vid'; d.innerHTML = R.icon('play'); n.replaceWith(d); }); };
   const mock = () => { dlg.querySelectorAll('[data-media]').forEach(li => { const [k, i] = li.dataset.media.split('|'), x = D.v[k][+i], m = li.querySelector('.mock'); if (!m) return;
@@ -329,8 +335,8 @@
     ${has('quote') ? area('quote', 'Цитата', 3) : ''}
     ${has('after') ? area('after', 'Текст під картками', 4) : ''}
     ${D.framed ? `<h3>${D.sizable ? 'Вкладка: колір і розмір' : 'Рамка, на якій стоїть текст'}</h3>${colorRow('bg', D.sizable ? 'Колір вкладки' : 'Колір картки')}${colorRow('line', 'Колір рамки')}${D.sizable ? cardSize() : ''}` : ''}
-    ${!D.one && D.placed && v.photos.length + v.videos.length > 1 ? layouts() : ''}
-    ${has('photos') ? `<h3>${D.one ? 'Фото розділу' : 'Фотографії'}</h3><ul class="edlist">${v.photos.map((p, i) => mediaRow('photos', p, i)).join('')}</ul><label class="btn ghost up">${R.icon('image')}${D.one && v.photos.length ? 'Замінити фото' : D.one ? 'Вибрати фото' : 'Додати фото'}<input type="file" id="u-photos" accept="image/*"${D.one ? '' : ' multiple'}></label>${D.one ? '' : '<p class="tip">Можна вибрати кілька фото одразу. Коли їх два або більше, вище з’явиться вибір макета: 2, 3, 4 чи 5 в ряд, одне велике або стрічка.</p>'}` : ''}
+    ${D.section && R.PER.includes(type) ? perRow() : ''}${!D.one && D.placed ? layouts() : ''}
+    ${has('photos') ? `<h3>${D.one ? 'Фото розділу' : 'Фотографії'}</h3><ul class="edlist">${v.photos.map((p, i) => mediaRow('photos', p, i)).join('')}</ul><label class="btn ghost up">${R.icon('image')}${D.one && v.photos.length ? 'Замінити фото' : D.one ? 'Вибрати фото' : 'Додати фото'}<input type="file" id="u-photos" accept="image/*"${D.one ? '' : ' multiple'}></label>${D.one ? '' : '<p class="tip">Можна вибрати кілька фото одразу. Як вони стоятимуть, виберіть вище, у шаблонах.</p>'}` : ''}
     ${has('videos') ? `<h3>Відео</h3><ul class="edlist">${v.videos.map((x, i) => mediaRow('videos', x, i)).join('')}</ul><div class="addrow"><input id="e-video" placeholder="Посилання на YouTube чи інше відео" aria-label="Посилання на відео" inputmode="url"><button type="button" class="btn ghost" data-addvideo>Додати</button></div><label class="btn ghost up">${R.icon('play')}Завантажити відео з пристрою<input type="file" id="u-videos" accept="video/*"></label><p class="tip">З пристрою можна додати відео до ${MB} МБ. Довші краще розмістити на YouTube і вставити посилання.</p>` : ''}
     ${D.placed && (v.photos.length || v.videos.length) ? `<h3>Розташування та поле навколо фото</h3>${D.one ? D.sided ? choose('side', 'Де стоїть текст', [['', 'Звичайне розташування'], ['left', 'Текст ліворуч, фото праворуч'], ['right', 'Текст праворуч, фото ліворуч']]) : '' : choose('pos', 'Де стоїть текст', [['', 'Звичайне розташування'], ['top', 'Над фото'], ['bottom', 'Під фото'], ['left', 'Збоку, ліворуч від фото'], ['right', 'Збоку, праворуч від фото']])}${colorRow('m', type === 'hero' ? 'Колір арки за фото' : 'Колір поля навколо фото')}` : ''}
     ${!D.one && D.placed && (v.photos.length || v.videos.length) ? `<h3>Підписи до фото й відео</h3>${bar('cap', 'Підписи')}${choose('capPos', 'Де стоїть підпис', [['', 'Під фото'], ['top', 'Над фото'], ['left', 'Збоку, ліворуч'], ['right', 'Збоку, праворуч']])}` : ''}
@@ -357,7 +363,7 @@
       textLabel: contact ? it.title : s.type === 'reviews' ? 'Текст відгуку' : 'Опис' });
   };
   const editTile = (key, id) => { const o = (R.section(key).items || []).find(x => x.id === id); open({ key, head: 'Картка розділу', v: { id, text: '', ...clone(o || {}), title: o?.title || R.page(id).name }, fields: ['title', 'text'], textLabel: 'Короткий опис (за бажанням)' }); };
-  const editSection = key => { const s = R.section(key); open({ key, section: 1, one: 1, head: s.title || 'Картинка', titleLabel: s.type === 'photo' ? 'Заголовок (за бажанням)' : 'Заголовок', v: { card: clone(s.card || {}), title: s.title, sub: s.sub, quote: s.quote, after: s.after, text: s.text || '', st: clone(s.st || {}), rt: clone(s.rt || {}), box: clone(s.box || {}), side: s.side || '', photos: clone(s.photos || []) }, fields: ['tiles', 'news', 'chips', 'contacts'].includes(s.type) ? ['title'] : ['title', 'text', ...['sub', 'quote', 'after'].filter(k => k in s), ...(['hero', 'split', 'timeline', 'photo'].includes(s.type) ? ['photos'] : [])], textLabel: s.type === 'photo' ? 'Текст під картинкою (за бажанням)' : 'Текст розділу' }); };
+  const editSection = key => { const s = R.section(key); open({ key, section: 1, one: 1, head: s.title || 'Картинка', titleLabel: s.type === 'photo' ? 'Заголовок (за бажанням)' : 'Заголовок', v: { card: clone(s.card || {}), per: s.per || '', perMob: s.perMob || '', title: s.title, sub: s.sub, quote: s.quote, after: s.after, text: s.text || '', st: clone(s.st || {}), rt: clone(s.rt || {}), box: clone(s.box || {}), side: s.side || '', photos: clone(s.photos || []) }, fields: ['tiles', 'news', 'chips', 'contacts'].includes(s.type) ? ['title'] : ['title', 'text', ...['sub', 'quote', 'after'].filter(k => k in s), ...(['hero', 'split', 'timeline', 'photo'].includes(s.type) ? ['photos'] : [])], textLabel: s.type === 'photo' ? 'Текст під картинкою (за бажанням)' : 'Текст розділу' }); };
 
   // Зменшує фото з телефона до розумного розміру
   const shrink = async f => {
@@ -413,6 +419,8 @@
     if ('close' in t.dataset) dlg.close();
     else if ('cardreset' in t.dataset) { sync(); D.v.card = {}; redraw(); }
     else if ('lay' in t.dataset) { sync(); D.v.grid = t.dataset.lay; redraw(); dlg.querySelector(`[data-lay="${t.dataset.lay}"]`)?.focus({ preventScroll: true }); }
+    else if ('per' in t.dataset) { sync(); D.v.per = t.dataset.per; redraw(); dlg.querySelector(`[data-per="${t.dataset.per}"]`)?.focus({ preventScroll: true }); }
+    else if (t.dataset.perm) { sync(); D.v.perMob = t.dataset.perm; redraw(); dlg.querySelector(`[data-perm="${t.dataset.perm}"]`)?.focus({ preventScroll: true }); }
     else if (t.dataset.mob) { sync(); D.v.mob = t.dataset.mob; redraw(); dlg.querySelector(`[data-mob="${t.dataset.mob}"]`)?.focus({ preventScroll: true }); }
     else if (t.dataset.mv) { sync(); const [k, i, n] = t.dataset.mv.split('|'), a = D.v[k]; a.splice(+i + +n, 0, a.splice(+i, 1)[0]); redraw(); }
     else if (t.dataset.rm) { sync(); const [k, i] = t.dataset.rm.split('|'); D.v[k].splice(+i, 1); redraw(); }
@@ -456,7 +464,7 @@
     st.textContent = 'Зберігаю…'; const b = e.submitter || dlg.querySelector('[type=submit]'); b.disabled = true;
     try {
       await change(key, s => {
-        if (section) { if (v.title || type === 'photo') s.title = v.title; if (type === 'photo') s.card = v.card; s.st = v.st; s.rt = v.rt; s.box = v.box; s.side = v.side; for (const k of D.fields) if (['text', 'sub', 'quote', 'after'].includes(k)) s[k] = v[k]; if (['hero', 'split', 'timeline', 'photo'].includes(type)) s.photos = v.photos; s.touched = true; return; }
+        if (section) { if (v.title || type === 'photo') s.title = v.title; if (type === 'photo') s.card = v.card; if (R.PER.includes(type)) { s.per = v.per; s.perMob = v.perMob; } s.st = v.st; s.rt = v.rt; s.box = v.box; s.side = v.side; for (const k of D.fields) if (['text', 'sub', 'quote', 'after'].includes(k)) s[k] = v[k]; if (['hero', 'split', 'timeline', 'photo'].includes(type)) s.photos = v.photos; s.touched = true; return; }
         const i = s.items.findIndex(x => x.id === v.id);
         i >= 0 ? s.items[i] = v : s.items.push(Object.assign(v, { added: Date.now() }));
       });
