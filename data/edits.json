@@ -201,7 +201,8 @@
     "links": [],
     "date": "",
     "box": {
-     "line": "#656a32"
+     "line": "#656a32",
+     "fr": "dashed"
     },
     "rt": {
      "text": {
