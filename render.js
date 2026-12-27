@@ -78,8 +78,15 @@
   const cardOf = it => { const c = (it && it.card) || {}; return { w: +c.w >= 20 && +c.w <= 100 ? +c.w : 0, h: +c.h >= 40 && +c.h <= 1200 ? +c.h : 0, a: /^(left|center|right)$/.test(c.a || '') ? c.a : '', p: pad(c.p, 80) }; };
   const pad = (n, max) => typeof n === 'number' && n >= 0 && n <= max ? n : null; // null — звичайні поля
   const boxCls = it => { const c = cardOf(it); return colorCls(it) + (c.w ? ' cw' : '') + (c.h ? ' ch' : '') + (c.p !== null ? ' cp' : '') + (c.a ? ' ca-' + c.a : ''); };
-  const colorCls = it => (col(it, 'bg') ? ` bgd ${isDark(col(it, 'bg')) ? 'ondark' : 'onlight'}` : '') + (col(it, 'line') ? ' brd' : '');
-  const boxSty = it => { const b = col(it, 'bg'), l = col(it, 'line'); const c = cardOf(it); return b || l || c.w || c.h || c.p !== null ? ` style="${b ? `--bg:${b};` : ''}${l ? `--bl:${l};` : ''}${c.w ? `--cw:${c.w};` : ''}${c.h ? `--ch:${c.h}px;` : ''}${c.p !== null ? `--cp:${c.p}px` : ''}"` : ''; };
+  // Поля картки: look = card (звичайні) | thin (тонкі) | none (без полів) | photo (лише фото). Порожньо — як у розділі
+  let curLook = '';
+  const LOOKS = ['card', 'thin', 'none', 'photo'];
+  const lookOf = it => { const l = it.type && it.type !== 'photo' ? '' : LOOKS.includes(it.look) ? it.look : it.type ? '' : curLook; return l === 'card' ? '' : l; };
+  const bare = it => ['none', 'photo'].includes(lookOf(it));
+  const one = it => medias(it).length === 1 && !beside(it);
+  const lkCls = it => { const l = lookOf(it); return l ? ` lk lk-${l}` : ''; };
+  const colorCls = it => bare(it) ? '' : (col(it, 'bg') ? ` bgd ${isDark(col(it, 'bg')) ? 'ondark' : 'onlight'}` : '') + (col(it, 'line') ? ' brd' : '');
+  const boxSty = it => { const b = col(it, 'bg'), l = col(it, 'line'); const c = cardOf(it), m = it.type && it.type !== 'photo' ? [] : medias(it), x = m[0]; return m.length || b || l || c.w || c.h || c.p !== null ? ` style="${b ? `--bg:${b};` : ''}${l ? `--bl:${l};` : ''}${c.w ? `--cw:${c.w};` : ''}${c.h ? `--ch:${c.h}px;` : ''}${c.p !== null ? `--cp:${c.p}px;` : ''}${x ? `--mr:${(ratioOf(x.x, x.video) || 1.4).toFixed(4)};--ms:${m.length === 1 ? sizeOf(x.x) : 100}` : ''}"` : ''; };
   const beside = it => it.pos === 'left' || it.pos === 'right';
   const isPdf = f => /\.pdf$/i.test(f.name || f.src || '');
 
@@ -118,7 +125,7 @@
     return inner && `<figure class="m${fixed ? ' fixed' : ''}${fixed && x.fit === 'in' ? ' fit' : ''}${x.caption && /^(top|left|right)$/.test(it.capPos || '') ? ' cap-' + it.capPos : ''}" style="--w:${Math.min(100, sizeOf(x) * k)};--r:${(q || 9).toFixed(4)}">${inner}${x.caption ? `<figcaption${sty(it, 'cap')}>${esc(x.caption)}</figcaption>` : ''}</figure>`;
   };
   /* Макети кількох фото: grid = 2 | 3 | 4 | 5 (у ряд), chess (шахматка), lead (одне велике, решта в ряд), strip (стрічка), slider (по одному зі стрілками), one (одне під одним). mob — скільки в ряд на телефоні */
-  const GRIDS = ['2', '3', '4', '5', 'chess', 'lead', 'strip', 'slider', 'one'];
+  const GRIDS = ['2', '3', '4', '5', '6', 'rows', 'side', 'mosaic', 'collage', 'chess', 'lead', 'strip', 'slider', 'one'];
   const gridOf = it => GRIDS.includes(it.grid) && medias(it).length > 1 ? it.grid : '';
   const mobOf = it => /^[123]$/.test(it.mob || '') ? +it.mob : gridOf(it) && gridOf(it) !== 'one' ? 2 : 1;
   const chunk = (a, n) => a.length ? [a.slice(0, n), ...chunk(a.slice(n), n)] : [];
@@ -128,6 +135,11 @@
     const cell = (m, cls = '') => fig(key, plainCap, m).replace('class="m', `class="m${cls}${m === solo ? ' solo' : ''}`).replace(/style="[^"]*"/, `style="--r:${q(m).toFixed(4)}"`);
     if (kind === 'strip') return `<div class="media strip" tabindex="0" role="group" aria-label="Стрічка фото, гортайте вбік">${all.map(m => cell(m)).join('')}</div>`;
     if (kind === 'slider') return roll(`<div class="media strip slide track" tabindex="0" role="group" aria-label="Фото по одному">${all.map(m => cell(m)).join('')}</div>`, all.length);
+    if (kind === 'mosaic' || kind === 'collage' || kind === 'side') return `<div class="media ${kind}" style="--sr:${Math.max(1, Math.ceil((all.length - 1) / 2))}">${all.map(m => cell(m)).join('')}</div>`;
+    if (kind === 'rows') { // Рівні за висотою ряди: у ряд стає стільки фото, скільки вміщується за шириною
+      const rows = [[]]; for (const m of all) { const w = rows[rows.length - 1]; if (w.length && sum(w) + q(m) / 2 > 4.4) rows.push([m]); else w.push(m); }
+      return rows.map((w, i) => { const gap = i === rows.length - 1 ? Math.max(0, 4 - sum(w)) / 2 : 0, pad = gap ? `<i class="pad" style="--r:${gap.toFixed(4)}"></i>` : ''; return `<div class="media row" style="--sum:${(sum(w) + gap * 2).toFixed(4)}">${pad}${w.map(m => cell(m)).join('')}${pad}</div>`; }).join('');
+    }
     if (kind === 'chess') { // Фото через одне: однакові клітинки, порожні місця між ними
       const r = (all.reduce((n, m) => n + q(m), 0) / all.length).toFixed(4), pad = `<i class="pad" style="--r:${r}"></i>`, one = m => cell(m).replace(/style="[^"]*"/, `style="--r:${r}"`), few = all.length < 3, rows = [];
       for (let i = 0, odd = 1; i < all.length; odd ^= 1) { const a = all.slice(i, i += odd && !few ? 2 : 1).map(one); rows.push(few ? odd ? [a[0], pad] : [pad, a[0]] : odd ? [a[0], pad, a[1] || pad] : [pad, a[0], pad]); }
@@ -154,6 +166,7 @@
   const lay = (key, it, half, text, first) => {
     const g = gallery(key, it, half);
     if (!g) return text;
+    if (lookOf(it) === 'photo' && !it.type) return g;
     if (beside(it)) return `<div class="beside ${it.pos}" style="--w:${gridOf(it) ? 60 : Math.min(70, Math.max(30, ...medias(it).map(m => sizeOf(m.x))))}%"><div class="btext">${text}</div><div class="bmedia">${g}</div></div>`;
     return (it.pos ? it.pos === 'bottom' : first) ? g + text : text + g;
   };
@@ -180,21 +193,21 @@
       single = all.length > 0; f = (all.find(i => i.id === f) || all[0] || {}).id || ''; list = all.filter(i => i.id === f);
       if (all.length > 1) bar = all.map((i, n) => pill(i.id, i.title || i.category || `Матеріал ${n + 1}`)).join('');
     }
-    const cat = cats.length ? f : '', holes = f && !single ? '' : slots(key, s, slotCls), per = +perOf(s) || 3, big = single || v === 'one' || v === 'slider', res = cls === 'resources' ? 'resources ' : '';
-    roomy = big; const cards = list.map(fn).join(''); roomy = false;
+    const cat = cats.length ? f : '', holes = f && !single ? '' : slots(key, s, slotCls), per = +perOf(s) || 3, zig = perOf(s) === 'zig' && !single && (v === 'grid' || v === 'tabs'), big = single || zig || v === 'one' || v === 'slider', res = cls === 'resources' ? 'resources ' : '';
+    roomy = big; curLook = s.look || ''; const cards = list.map((i, k) => fn(zig && medias(i).length ? { ...i, pos: k % 2 ? 'left' : 'right' } : i)).join(''); roomy = false; curLook = '';
     const none = !cards && !holes && (s.type === 'events' || cat) ? `<div class="slot wide">${icon('image')}<span>${cat ? `У вкладці «${esc(cat)}» ще немає матеріалів` : 'Тут з’являться матеріали з описом, датою, фотографіями, відео та документами'}</span>${e ? `<button class="btn" data-ed="add" data-key="${key}" data-cat="${esc(cat)}">${icon('plus')}Додати матеріал</button>` : ''}</div>` : '';
     const body = cards + holes + none, add = e && all.length && list.length ? addTile(key, cat) : '', n = list.length + (holes ? openSlots(s).length : 0);
     const inner = v === 'strip' || v === 'slider' ? roll(`<div class="${res}track cards ${v}${perMob(s) > 1 ? ' two' : ''}" style="--n:${per}" data-roll="${key}" tabindex="0" role="group" aria-label="${v === 'strip' ? 'Стрічка матеріалів' : 'Матеріали по одному'}, гортайте вбік">${body}</div>`, n)
-      : big ? `<div class="${res}col1">${body}</div>` : `${grid(s, cls)}${body}</div>`;
+      : big ? `<div class="${res}col1${zig ? ' zig' : ''}">${body}</div>` : `${grid(s, cls)}${body}</div>`;
     return `${bar ? `<div class="filters${single ? ' names' : ''}" role="group" aria-label="Вкладки">${bar}</div>` : ''}${s.type === 'events' ? add : ''}${box.length ? `<div class="wall${box.map(k => ' w' + k).join('')}" style="${box.map(k => `--w${k}:${w[k]}${k === 'w' ? '' : 'px'}`).join(';')}">${inner}</div>` : inner}${add}`;
   };
   // Скільки матеріалів розділу стоїть у ряд: per = 2 | 3 | 4 | 5 | chess, perMob — на телефоні
   const PER = ['cards', 'docs', 'events', 'gallery', 'reviews', 'links'];
-  const perOf = s => PER.includes(s.type) && /^([2-5]|chess)$/.test(s.per || '') ? s.per : '';
+  const perOf = s => PER.includes(s.type) && /^([2-6]|chess|rows|side|mosaic|collage|zig)$/.test(s.per || '') ? s.per : '';
   const perMob = s => /^[12]$/.test(s.perMob || '') ? +s.perMob : 1;
-  const grid = (s, cls) => { const p = perOf(s), m = perMob(s); return p || m > 1 && PER.includes(s.type) ? `<div class="${cls}${p ? ` per per-${p}` : ''}${m > 1 ? ' pm' : ''}" style="--pn:${+p || 3}">` : `<div class="${cls}">`; };
+  const grid = (s, cls) => { const p = perOf(s), m = perMob(s); return p || m > 1 && PER.includes(s.type) ? `<div class="${cls}${p ? ` per per-${p}` : ''}${m > 1 ? ' pm' : ''}" style="--pn:${+p || 3};--sr:${Math.max(1, Math.ceil(((s.items || []).length - 1) / 2))}">` : `<div class="${cls}">`; };
   const isWide = it => { const m = medias(it); return m.length && beside(it) || m.length > 1 || m.some(q => sizeOf(q.x) > 50); };
-  const mcls = it => medias(it).length ? isWide(it) ? ' mcard wide' : ' mcard' : '';
+  const mcls = it => (medias(it).length ? isWide(it) ? ' mcard wide' : ' mcard' : '') + (one(it) ? ' m1' : '') + lkCls(it);
 
   /* Кнопки редагування: видно лише власниці в режимі редагування */
   const itemTools = (key, it) => S.edit ? `<div class="tools"><button data-ed="edit" data-key="${key}" data-id="${esc(it.id)}">${icon('pencil')}Змінити</button><button data-ed="up" data-key="${key}" data-id="${esc(it.id)}" aria-label="Перемістити вище">${icon('arrow-up')}</button><button data-ed="down" data-key="${key}" data-id="${esc(it.id)}" aria-label="Перемістити нижче">${icon('arrow-down')}</button><button data-ed="del" data-key="${key}" data-id="${esc(it.id)}">${icon('trash-2')}Видалити</button></div>` : '';
@@ -233,17 +246,18 @@
     docs: (s, key) => `${intro(s)}${wall(s, key, 'grid docs', i => `<article class="card doc${mcls(i)}${boxCls(i)}"${boxSty(i)}>${medias(i).length ? '' : slotBox('Фото документа', 'file-text')}${lay(key, i, 1, `${metaLine(i)}<h3${sty(i, 'title')}>${tx(i, 'title')}</h3>${body(i)}`, 1)}${buttons(i)}${itemTools(key, i)}</article>`, 'tall')}`,
     photo: (s, key) => { const ph = (s.photos || [])[0];
       if (!ph && !s.text) return S.edit ? `<div class="slot tall"><button class="fill" data-ed="section" data-key="${key}">${icon('plus')}<span>Вставити картинку</span><small>Поки картинки немає, відвідувачі цього місця не бачать</small></button></div>` : '';
-      return `<div class="card pic${boxCls(s)}"${boxSty(s)}>${ph ? field(s, `<div class="media">${fig('', s, { x: { ...ph, size: ph.size || 100 } })}</div>`) : ''}${s.text ? `<div class="pictext">${body(s)}</div>` : ''}</div>`; },
+      const many = (s.photos || []).length > 1, text = s.text ? `<div class="pictext">${body(s)}</div>` : '';
+      return `<div class="card pic${ph && !many ? ' m1' : ''}${lkCls(s)}${boxCls(s)}"${boxSty(s)}>${many ? lay(key, { ...s, id: '' }, 0, text, 1) : (ph ? field(s, `<div class="media">${fig(key, { ...s, id: '' }, { x: { ...ph, size: ph.size || 100 }, i: 0 })}</div>`) : '') + text}</div>`; },
     timeline: (s, key) => { const y = i => +(String(i.date || i.title).match(/\d{4}/) || [9999])[0]; const ph = (s.photos || [])[0];
       return `<div class="banner">${ph ? field(s, `<div class="media">${fig('', s, { x: { ...ph, size: ph.size || 100 } })}</div>`) : slotBox('Місце для широкої горизонтальної ілюстрації')}</div>${intro(s)}<ol class="timeline">${(s.items || []).slice().sort((a, b) => y(a) - y(b)).map(i => `<li><b${sty(i, 'date')}>${esc(i.date)}</b><div class="tl${boxCls(i)}"${boxSty(i)}>${lay(key, i, 0, `<h3${sty(i, 'title')}>${tx(i, 'title')}</h3>${body(i)}`)}${buttons(i)}${itemTools(key, i)}</div></li>`).join('')}${openSlots(s).length ? `<li class="blank"><b>Рік</b><div class="grid c3">${slots(key, s)}</div></li>` : ''}</ol>`; },
     catalog: (s, key) => `${intro(s)}<div class="catalog">${(s.items || []).filter(i => !i.parent).map((d, n) => {
       const kids = s.items.filter(i => i.parent === d.id);
       return `<details class="${boxCls(d).trim()}"${boxSty(d)} data-keep="${esc(d.id)}"${n === 0 ? ' open' : ''}><summary><h3${sty(d, 'title')}>${tx(d, 'title')}</h3><span>${kids.length ? 'Матеріалів: ' + kids.length : 'Матеріали буде додано'}</span></summary><div class="disc">${lay(key, d, 0, body(d))}${buttons(d)}${itemTools(key, d)}<div class="cats">${s.cats.map(c => `<section><h4>${esc(c)}</h4>${kids.filter(k => k.category === c).map(k => `<article class="material${boxCls(k)}"${boxSty(k)}>${lay(key, k, 0, `<b${sty(k, 'title')}>${tx(k, 'title')}</b>${body(k)}`)}${buttons(k) || (medias(k).length ? '' : '<p class="empty">Файл буде додано</p>')}${itemTools(key, k)}</article>`).join('') || (S.edit ? '' : '<p class="empty">Ще немає матеріалів</p>')}${S.edit ? `<button class="addin" data-ed="add" data-key="${key}" data-parent="${esc(d.id)}" data-cat="${esc(c)}">${icon('plus')}Додати</button>` : ''}</section>`).join('')}</div></div></details>`;
     }).join('')}</div>`,
-    links: (s, key) => `${intro(s)}${wall(s, key, 'resources', i => { const t = `<h3${sty(i, 'title')}>${tx(i, 'title')}</h3>${body(i)}`, own = i.pos && medias(i).length; return `<article class="${boxCls(i).trim()}"${boxSty(i)}><div class="rtext${own ? ' all' : ''}">${own ? lay(key, i, 0, t) : t}</div><div>${buttons(i)}${itemTools(key, i)}</div>${own ? '' : gallery(key, i)}</article>`; }, 'row')}`,
+    links: (s, key) => `${intro(s)}${wall(s, key, 'resources', i => { const t = `<h3${sty(i, 'title')}>${tx(i, 'title')}</h3>${body(i)}`, own = i.pos && medias(i).length; return `<article class="${(mcls(i) + boxCls(i)).replace(/ mcard| wide/g, '').trim()}"${boxSty(i)}><div class="rtext${own ? ' all' : ''}">${own ? lay(key, i, 0, t) : t}</div><div>${buttons(i)}${itemTools(key, i)}</div>${own ? '' : gallery(key, i)}</article>`; }, 'row')}`,
     events: (s, key) => `${intro(s)}${wall(s, key, 'grid c3', i => eventCard(key, i))}`,
     gallery: (s, key) => `${intro(s)}${wall(s, key, 'grid c3', i => `<article class="gal${mcls(i)}${boxCls(i)}"${boxSty(i)}>${lay(key, i, 1, `${metaLine(i)}${i.title ? `<h3${sty(i, 'title')}>${tx(i, 'title')}</h3>` : ''}${body(i)}`, 1)}${buttons(i)}${itemTools(key, i)}</article>`, 'tall')}`,
-    reviews: (s, key) => `${intro(s)}${wall(s, key, 'grid c2', i => `<article class="card review${boxCls(i)}"${boxSty(i)}>${body(i)}<footer>${img((i.photos || [])[0])}<div><b${sty(i, 'title')}>${tx(i, 'title')}</b>${i.date ? `<small${sty(i, 'date')}>${esc(i.date)}</small>` : ''}</div></footer>${itemTools(key, i)}</article>`, 'tall')}`,
+    reviews: (s, key) => `${intro(s)}${wall(s, key, 'grid c2', i => `<article class="card review${lkCls(i)}${boxCls(i)}"${boxSty(i)}>${body(i)}<footer>${img((i.photos || [])[0])}<div><b${sty(i, 'title')}>${tx(i, 'title')}</b>${i.date ? `<small${sty(i, 'date')}>${esc(i.date)}</small>` : ''}</div></footer>${itemTools(key, i)}</article>`, 'tall')}`,
     contacts: (s, key) => { const ic = { phone: 'phone', email: 'mail', work: 'building-2', address: 'map-pin', hours: 'clock' }, em = contactEmail(), on = em || S.site.formEndpoint;
       return `<div class="contacts"><div class="contactlist">${s.items.map(i => { const v = i.text || ''; const val = !v ? `<span class="empty">${esc(i.hint)}</span>` : i.id === 'email' && em ? `<a href="mailto:${esc(em)}"${sty(i, 'text')}>${esc(em)}</a>` : i.id === 'phone' ? `<a href="tel:${esc(v.replace(/[^\d+]/g, ''))}"${sty(i, 'text')}>${esc(v)}</a>` : body(i); return `<div class="${boxCls(i).trim()}"${boxSty(i)}>${icon(ic[i.id] || 'mail')}<div><h3${sty(i, 'title')}>${tx(i, 'title')}</h3>${val}${S.edit ? `<div class="tools"><button data-ed="edit" data-key="${key}" data-id="${esc(i.id)}">${icon('pencil')}Змінити</button></div>` : ''}</div></div>`; }).join('')}</div>
       <form id="contact"><h2>Форма зворотного зв’язку</h2><fieldset${on ? '' : ' disabled'}><label for="f-name">Ім’я</label><input id="f-name" name="name" autocomplete="name" required><label for="f-mail">Електронна пошта</label><input id="f-mail" name="email" type="email" autocomplete="email" required><label for="f-text">Повідомлення</label><textarea id="f-text" name="message" rows="5" required></textarea><button class="btn" type="submit">Надіслати</button></fieldset><p id="f-status" role="status">${on ? '' : 'Форма запрацює, щойно в контактах буде вказано електронну пошту.'}</p></form></div>`; }
@@ -268,6 +282,6 @@
     for (const p of S.site.pages) { hit(p, '', p.name, ''); for (const s of p.sections) { if (s.title && (s.title !== p.name || s.text)) hit(p, s.id, s.title, [s.text, s.after, s.quote, ...catsOf(s)].join(' ')); for (const i of s.items || []) hit(p, s.id, i.title || s.title, [i.text, i.category, i.date, ...(i.files || []).map(f => f.name), ...(i.photos || []).map(f => f.caption)].join(' ')); } }
     const seen = {}; return out.filter(o => { const k = o.href + o.title; return seen[k] ? 0 : seen[k] = 1; }).slice(0, 12);
   };
-  const api = { S, esc, icon, url, main, header, footer, search, section, page, link, contactEmail, img, isPdf, FONTS, RATIO, css, sizeOf, srcOf, PER, perOf, perMob, GRIDS, ratioOf, fixedOf, cardOf, gallery, gridOf, mobOf, lum, isDark, col, catsOf, viewOf, winOf, oneSection };
+  const api = { S, esc, icon, url, main, header, footer, search, section, page, link, contactEmail, img, isPdf, FONTS, RATIO, css, sizeOf, srcOf, PER, perOf, perMob, GRIDS, ratioOf, fixedOf, cardOf, gallery, gridOf, mobOf, lum, isDark, col, LOOKS, lookOf, catsOf, viewOf, winOf, oneSection };
   if (typeof module !== 'undefined') module.exports = api; else root.R = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -41,7 +41,7 @@
   const openView = (html, cls = '') => { body.innerHTML = html; view.className = cls; if (!view.open) view.showModal(); body.scrollTop = 0; };
   view.addEventListener('close', () => { body.innerHTML = ''; });
   const lightbox = (key, id, at) => {
-    const it = key === '' ? null : (R.section(key).items || []).find(i => i.id === id);
+    const it = key === '' ? null : id ? (R.section(key).items || []).find(i => i.id === id) : R.section(key);
     if (!it) return;
     const n = it.photos.length;
     openView(`<div class="lb" tabindex="0" aria-label="Фотографії">${it.photos.map(p => `<figure>${R.img(p)}${p.caption ? `<figcaption>${R.esc(p.caption)}</figcaption>` : ''}</figure>`).join('')}</div>${n > 1 ? `<div class="lbnav"><button data-lb="-1" aria-label="Попереднє фото">${R.icon('chevron-left')}</button><span id="lbn"></span><button data-lb="1" aria-label="Наступне фото">${R.icon('chevron-right')}</button></div>` : ''}`, 'dark');
@@ -80,11 +80,13 @@
       box.innerHTML = r.length ? r.map(x => `<a href="${x.href}"><b>${R.esc(x.title)}</b><small>${R.esc(x.page)}</small>${x.text ? `<span>${R.esc(x.text)}</span>` : ''}</a>`).join('') : '<p>Нічого не знайдено</p>';
     }, 120);
   });
-  const step = x => x.children.length > 1 ? Math.abs(x.children[1].offsetLeft - x.children[0].offsetLeft) || x.clientWidth : x.clientWidth;
+  // Де починається матеріал n у стрічці; у слайдері кожен займає всю ширину
+  const offset = (x, n) => x.matches('.slider,.slide') ? n * (x.clientWidth + (parseFloat(getComputedStyle(x).columnGap) || 0)) : x.children[n].offsetLeft - x.children[0].offsetLeft;
+  const nearest = x => { let k = 0; for (let n = 1; n < x.children.length; n++) if (Math.abs(offset(x, n) - x.scrollLeft) < Math.abs(offset(x, k) - x.scrollLeft)) k = n; return k; };
   document.addEventListener('scroll', e => {
     const x = e.target; if (!x.classList?.contains('track')) return;
     const c = x.parentNode.querySelector(':scope>.snav [data-count]'), n = x.children.length, end = x.scrollWidth - x.clientWidth;
-    if (c) c.textContent = `${x.scrollLeft >= end - 4 ? n : Math.min(n, Math.round(x.scrollLeft / step(x)) + 1)} / ${n}`;
+    if (c) c.textContent = `${x.scrollLeft >= end - 4 ? n : nearest(x) + 1} / ${n}`;
   }, true);
   document.addEventListener('keydown', e => {
     if (e.target.id === 'q' && e.key === 'Enter') { const a = $('#found a'); if (a) a.click(); }
@@ -101,8 +103,8 @@
     else if (d.pdf) openPdf(d.pdf, d.name);
     else if (d.lb) slide(+d.lb);
     else if (d.slide) { // Гортання стрічки чи слайдера; після останнього знову перше
-      const x = t.closest('.roll').querySelector('.track'), w = step(x), end = x.scrollWidth - x.clientWidth, to = x.scrollLeft + d.slide * w;
-      x.scrollTo({ left: d.slide > 0 && x.scrollLeft >= end - 4 ? 0 : d.slide < 0 && x.scrollLeft <= 4 ? end : to, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
+      const x = t.closest('.roll').querySelector('.track'), end = x.scrollWidth - x.clientWidth, n = x.children.length, at = nearest(x) + +d.slide;
+      x.scrollTo({ left: d.slide > 0 && x.scrollLeft >= end - 4 ? 0 : d.slide < 0 && x.scrollLeft <= 4 ? end : offset(x, Math.max(0, Math.min(n - 1, at))), behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
     }
     else if (d.filter) { S.filter[d.filter] = d.cat; draw(); [...document.querySelectorAll('[data-filter]')].find(b => b.dataset.filter === d.filter && b.dataset.cat === d.cat)?.focus({ preventScroll: true }); }
     else if (d.save && S.mode === 'single') {
