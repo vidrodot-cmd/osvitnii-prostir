@@ -391,7 +391,8 @@
      }
     },
     "box": {
-     "bg": "#fafafa"
+     "bg": "#fafafa",
+     "line": "#f5f0e8"
     }
    },
    {
