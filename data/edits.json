@@ -131,7 +131,8 @@
     },
     "date": "",
     "box": {
-     "line": "#d5ada5"
+     "line": "#d5ada5",
+     "or": "c3"
     },
     "rt": {
      "text": {
