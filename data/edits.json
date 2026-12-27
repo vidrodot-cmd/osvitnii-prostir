@@ -547,7 +547,14 @@
   "st": {},
   "box": {},
   "side": "",
-  "rt": {}
+  "rt": {},
+  "per": "",
+  "perMob": "",
+  "view": "one",
+  "win": {
+   "g": 0,
+   "p": 0
+  }
  },
  "experience--timeline": {
   "title": "Заголовок",
