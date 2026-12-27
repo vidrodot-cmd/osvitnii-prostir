@@ -700,6 +700,10 @@
     "st": {
      "text": {
       "c": "#813b3d"
+     },
+     "title": {
+      "a": "center",
+      "c": "#880e4f"
      }
     },
     "grid": "strip"
